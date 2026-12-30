@@ -1,4 +1,4 @@
--- B5.8. Cosmetic vehicle heat only. Keep separate from contact selection.
+-- B5.9. Cosmetic vehicle heat only. Keep separate from contact selection.
 local V={}
 local owner,records,active=nil,{},{}
 local parts={{"engine","engineblock"},{"wheel_lf","veh_wheel_lf"},{"wheel_rf","veh_wheel_rf"},{"wheel_lr","veh_wheel_lr"},{"wheel_rr","veh_wheel_rr"},{"exhaust","exhaust_1","exhaust_2"}}
@@ -146,6 +146,8 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes)
             if strength<.04 or (not motor and scale<5) then continue end
             local p=r.points[i] or offsets[i]
             if not p then continue end
+            -- Wheel estimates can sit outside narrow cars. Only paint measured hubs.
+            if i>=2 and i<=5 and not r.points[i] then continue end
             local a,c=project(cam,{x+p[1]*fy+p[2]*fx,y-p[1]*fx+p[2]*fy,z+p[3]},aspect)
             if not a or a<0 or a>1 or c<0 or c>1 then continue end
             local cx,cy=a*w,c*h
@@ -158,20 +160,28 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes)
                 local body=if white then .54 else .46
                 local mx,my=u*w,b*h
                 local reach=half*.89
-                ui.draw_line(mx-reach*dx,my-reach*dy,mx+reach*dx,my+reach*dy,body,body+.00002,body+.00004,alpha*.16,scale*girth*1.52)
-                local spread=.83+.32*r.hot
-                local radius=girth*.65*spread
-                ui.draw_line(cx-radius*rx,cy-radius*ry,cx+radius*rx,cy+radius*ry,tone,tone+.00002,tone+.00004,alpha*.21,width*spread*1.50)
+                ui.draw_line(mx-reach*dx,my-reach*dy,mx+reach*dx,my+reach*dy,body,body+.00002,body+.00004,alpha*.19,scale*girth*1.58)
+                local spread=.86+.24*r.hot
+                local radius=girth*.60*spread
+                ui.draw_line(cx-radius*rx,cy-radius*ry,cx+radius*rx,cy+radius*ry,tone,tone+.00002,tone+.00004,alpha*.17,width*spread*1.78)
                 local sign=if p[2]>=0 then 1 else -1
                 local bias=math.clamp(p[1]*.4,-.10,.10)
                 local sx,sy=cx+bias*rx,cy+bias*ry
-                ui.draw_line(sx-radius*.36*rx-.36*sign*dx,sy-radius*.36*ry-.36*sign*dy,sx+radius*.23*rx+.20*sign*dx,sy+radius*.23*ry+.20*sign*dy,tone,tone+.00002,tone+.00008,alpha*.24,width*spread*.81)
+                ui.draw_line(sx-radius*.36*rx-.36*sign*dx,sy-radius*.36*ry-.36*sign*dy,sx+radius*.23*rx+.20*sign*dx,sy+radius*.23*ry+.20*sign*dy,tone,tone+.00002,tone+.00008,alpha*.16,width*spread*1.12)
             elseif i==6 then
                 -- Taper away from the outlet. Keep the plume short in moving traffic.
                 local tail=.16+.18*r.pipe/(1+.08*math.sqrt(r.v[1]^2+r.v[2]^2))
-                ui.draw_line(cx+.04*dx,cy+.04*dy,cx-tail*dx,cy-tail*dy,tone,tone+.00002,tone+.00008,alpha*.41,scale*.24)
+                ui.draw_line(cx+.04*dx,cy+.04*dy,cx-tail*dx,cy-tail*dy,tone,tone+.00002,tone+.00008,alpha*.30,scale*.21)
             else
-                ui.draw_line(cx-.19*dx,cy-.19*dy,cx+.19*dx,cy+.19*dy,tone,tone+.00002,tone+.00004,alpha*.46,scale*.23)
+                -- Screen-down points toward the near side on this level camera.
+                -- Soften far wheels and tuck the glow under the arch.
+                local side=if p[1]<0 then -1 else 1
+                local near=math.clamp(side*ry/scale,-1,1)
+                local exposure=math.clamp(.52+.76*near,.08,1)
+                local inset=side*math.min(.10,math.abs(p[1])*.12)
+                local wx,wy=cx-inset*rx,cy-inset*ry
+                local extent=.115+.035*r.tyre
+                ui.draw_line(wx-extent*dx,wy-extent*dy,wx+extent*dx,wy+extent*dy,tone,tone+.00002,tone+.00008,alpha*.32*exposure,scale*.27)
             end
         end
     end
