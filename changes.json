@@ -1,9 +1,9 @@
 {
-  "lib/ac130_sight.luau": {
-    "sha256": "75569ffe5ef52761872c0bcd0077e943c2511cf68a3eea3950f9450e94fd4e3f"
-  },
   "lib/ac130_vehicle.luau": {
-    "sha256": "1ea78fd400429e4b8a5997618a478fc4821c0d57bbd663ddbcf6f31624af67b9"
+    "sha256": "2616898620f78f2f54adc26ba8ca796ec06b80986262dadc3a3a0b25b75d6402"
+  },
+  "lib/ac130_sight.luau": {
+    "sha256": "68a1651ddc208bd9674173f937a78d3d55bcea6f5dff3552fb10e204c234ffe0"
   },
   "lib/ac130_vision.luau": {
     "sha256": "b6ae6e5f14be3677a6d05bca87fe50ab0f8b842da0b190dfa9771b5686785060",

@@ -29,3 +29,4 @@ Git tag | Local archive | SHA-256 | Script tree files
 `beta-5.2-patch` | AC130-Beta5.2-Patch.zip | `91d81c53835073e3c01e8bf10f8f4cd9c09f068f1f555cdc65355640185ecf4c` | 6
 `beta-5.2-scripts` | AC130-Beta5.2-Scripts.zip | `ecdfa0a9136fe475a5a3ba87674354c413a8e0553afc3d195a5eef0ce414c5ce` | 6
 `beta-5.3-scripts` | AC130-Beta5.3-Scripts.zip | `36c2f768f244984eed1d6501fc6a03ee6fb122fa768ce4ebd5ab05546c5fef4b` | 7
+`beta-5.4-scripts` | AC130-Beta5.4-Scripts.zip | `8828f1efe5620b2f76628f58adefee25c2cda8525ec842c053b06694982b9cea` | 7

@@ -1,4 +1,4 @@
--- Beta 5.3. Only the thermal pedestrian overlay uses this state.
+-- Beta 5.4. Only the thermal pedestrian overlay uses this state.
 local S={}
 local extras=0
 local pauseUntil=0
@@ -213,7 +213,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         break
     end
     if t>=stats.next then
-        log(string.format("Thermal B5.3 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B5.4 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
@@ -227,6 +227,6 @@ function S.report(t)
         if mask==4 then clear+=1 elseif mask>0 then partial+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B5.3  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d",found,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0)
+    return string.format("B5.4  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d",found,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0)
 end
 return S
