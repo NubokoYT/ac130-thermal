@@ -1,4 +1,4 @@
--- Beta 3.1. Only the thermal pedestrian overlay uses this state.
+-- Beta 3.2. Only the thermal pedestrian overlay uses this state.
 local S={}
 local owner, records, pending, tile, scanAt, cursor, stats
 local hit,point,normal,entity=buffer.create(16),buffer.create(16),buffer.create(16),buffer.create(16)
@@ -45,7 +45,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
         tile=tile%#tiles+1
         local v=tiles[tile]
         local slope=math.tan(math.rad(c.fov)*0.5)
-        local pitch,yaw=math.rad(c.pitch),math.rad(c.yaw)
+        local pitch,yaw=c.pitch,c.yaw
         local sp,cp,sy,cy=math.sin(pitch),math.cos(pitch),math.sin(yaw),math.cos(yaw)
         local u,b=v[1]*slope*aspect*0.67,v[2]*slope*0.67
         -- Aim.lens advances the eye along the sight line. The aim range starts at the aircraft.
@@ -103,7 +103,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
         else r.clear=false stats.failed+=1 end
     end
     if t>=stats.next then
-        log(string.format("Thermal B3.1 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B3.2 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
@@ -114,6 +114,6 @@ function S.report(t)
         if S.visible(r.m,t) then clear+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B3.1  TRACK %d  CLEAR %d  BLOCK %d  ERR %d",found,clear,blocked,if stats then stats.failed else 0)
+    return string.format("B3.2  TRACK %d  CLEAR %d  BLOCK %d  ERR %d",found,clear,blocked,if stats then stats.failed else 0)
 end
 return S
