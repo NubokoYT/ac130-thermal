@@ -29,9 +29,13 @@ function Heat.sample(m,at,t,num,vec)
     if p[1] and p[2] then
         local d=0
         for i=1,3 do d+=(p[1][i]-p[2][i])^2 end
-        if d>0.09 and d<1.6 then c.pose=p c.time=t return end
+        if d>0.09 and d<1.6 then c.pose=p c.time=t c.misses=0 return end
     end
-    c.idx={} c.next=t+0.65
+    -- Retry isolated misses before the old pose expires. Never advance c.time
+    -- on failure. Back off for models without usable skeletons.
+    c.misses=math.min(5,(c.misses or 0)+1)
+    if c.misses>=2 or not c.pose then c.idx={} end
+    c.next=t+math.min(0.60,0.032*2^(c.misses-1))
 end
 function Heat.offset(m,t,index)
     local c=cache[m]
@@ -45,7 +49,7 @@ function Heat.enqueue(due,m,t)
     if not c or t>=c.next then table.insert(due,m) end
 end
 function Heat.refresh(due,t,num,vec)
-    local limit=18
+    local limit=if #due>18 then math.min(32,18+math.ceil((#due-18)/2)) else 18
     if #due>limit then
         table.sort(due,function(a,b)
             local x,y=cache[a],cache[b]

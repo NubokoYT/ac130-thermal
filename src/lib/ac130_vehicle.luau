@@ -1,4 +1,4 @@
--- B5.9. Cosmetic vehicle heat only. Keep separate from contact selection.
+-- B7.5. Cosmetic vehicle heat only. Keep separate from contact selection.
 local V={}
 local owner,records,active=nil,{},{}
 local parts={{"engine","engineblock"},{"wheel_lf","veh_wheel_lf"},{"wheel_rf","veh_wheel_rf"},{"wheel_lr","veh_wheel_lr"},{"wheel_rr","veh_wheel_rr"},{"exhaust","exhaust_1","exhaust_2"}}
@@ -81,6 +81,7 @@ function V.tick(track,t,modelOf,atOf,call,num,vec)
     local speed=math.sqrt(v[1]^2+v[2]^2)
     if speed>110 then return end
     local ok,running=call("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING","h->b",h)
+    r.running=ok and running==true
     local load=math.clamp(speed/21,0,1)
     local hot=if ok and running then .68+.32*load elseif not ok and speed>2 then .6 else 0
     local rolling=math.sqrt(load)
@@ -100,8 +101,13 @@ function V.tick(track,t,modelOf,atOf,call,num,vec)
         if not r.points[i] and r.idx[i]~=-1 then locate(r,i,at,fx,fy,num,vec) break end
     end
 end
--- Keep three strokes per warm car body, plus the wheels and one outlet.
-function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes)
+-- Reuse the sensor falloff for heat gradients over the existing components.
+function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes,glow)
+    local soft=glow and ui.canvas_draw
+    local function diffuse(x,y,d,temp,alpha)
+        local tone=if white then temp else 1-temp
+        return ui.canvas_draw(glow,x-d*.5,y-d*.5,d,d,tone,tone,tone,alpha)
+    end
     local engines,wheels,known,estimated,outlets=0,0,0,0,0
     if owner~=track then return "" end
     for _,r in active do
@@ -161,6 +167,20 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes)
                 local mx,my=u*w,b*h
                 local reach=half*.89
                 ui.draw_line(mx-reach*dx,my-reach*dy,mx+reach*dx,my+reach*dy,body,body+.00002,body+.00004,alpha*.19,scale*girth*1.58)
+                if soft and scale>=5 then
+                    -- Feather across the projected bay. Keep the smaller, hotter
+                    -- region near the block, even on rear-engined cars.
+                    local sign=if p[2]>=0 then 1 else -1
+                    local bay=math.min(scale*1.75,girth*scale*2.05)
+                    local ox,oy=cx-.12*sign*dx,cy-.12*sign*dy
+                    if diffuse(ox,oy,bay,.65,alpha*.29) then
+                        for side=-1,1,2 do
+                            diffuse(ox+side*girth*.39*rx,oy+side*girth*.39*ry,bay*.66,.72,alpha*.20)
+                        end
+                        diffuse(cx,cy,bay*(.42+.18*r.hot),.76+.13*r.hot,alpha*.36)
+                        continue
+                    end
+                end
                 local spread=.86+.24*r.hot
                 local radius=girth*.60*spread
                 ui.draw_line(cx-radius*rx,cy-radius*ry,cx+radius*rx,cy+radius*ry,tone,tone+.00002,tone+.00004,alpha*.17,width*spread*1.78)
@@ -169,6 +189,22 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes)
                 local sx,sy=cx+bias*rx,cy+bias*ry
                 ui.draw_line(sx-radius*.36*rx-.36*sign*dx,sy-radius*.36*ry-.36*sign*dy,sx+radius*.23*rx+.20*sign*dx,sy+radius*.23*ry+.20*sign*dy,tone,tone+.00002,tone+.00008,alpha*.16,width*spread*1.12)
             elseif i==6 then
+                if soft then
+                    -- Residual pipe heat survives shutdown. Only a running
+                    -- engine emits a plume, and only from a measured outlet.
+                    if diffuse(cx,cy,scale*.37,.92,alpha*.77) then
+                        if r.running then
+                            local speed=math.sqrt(r.v[1]^2+r.v[2]^2)
+                            local length=.22+.40*r.pipe/(1+.13*speed)
+                            local strength=alpha/(1+.055*speed)
+                            for n=1,3 do
+                                local k=n/3
+                                diffuse(cx-k*length*dx,cy-k*length*dy,scale*(.29+.43*k),.83-.16*k,strength*(.45-.39*k))
+                            end
+                        end
+                        continue
+                    end
+                end
                 -- Taper away from the outlet. Keep the plume short in moving traffic.
                 local tail=.16+.18*r.pipe/(1+.08*math.sqrt(r.v[1]^2+r.v[2]^2))
                 ui.draw_line(cx+.04*dx,cy+.04*dy,cx-tail*dx,cy-tail*dy,tone,tone+.00002,tone+.00008,alpha*.30,scale*.21)

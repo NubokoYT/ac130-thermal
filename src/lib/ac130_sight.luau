@@ -1,5 +1,6 @@
--- Beta 5.9.1. Only the thermal pedestrian overlay uses this state.
+-- Beta 7.4. Only the thermal pedestrian overlay uses this state.
 local S={}
+local CAP=150
 local extras=0
 local pauseUntil=0
 local owner, records, pending, tile, scanAt, serial, stats
@@ -36,6 +37,13 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         stats.failed+=1
         pauseUntil=t+0.30
     end
+    local function missed(r)
+        failed()
+        -- An inconclusive probe never extends the original clear deadline.
+        -- One expedited retry, then return to the normal rotation.
+        if not r.missed then r.issued-=0.20 end
+        r.missed=true
+    end
     for i=#pending,1,-1 do
         local q=pending[i]
         local ok,status=call("SHAPETEST::GET_SHAPE_TEST_RESULT","i32,buf,buf,buf,buf,b->u32",q.id,hit,point,normal,entity,false)
@@ -53,10 +61,11 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
             continue
         end
         r.busy=false
-        local wasVisible=S.visible(r.m,t)
-        r.clear=false r.parts=nil r.batch=nil r.retry=nil
-        if r.left and r.left>=q.t then continue end
+        if records[r.m.h]~=r or (r.left and r.left>=q.t) then continue end
         if valid then
+            local wasVisible=S.visible(r.m,t)
+            r.missed=nil
+            r.clear=false r.parts=nil r.batch=nil r.retry=nil
             r.checked=q.t
             r.clear=buffer.readi32(hit,0)==0
             if r.clear then stats.clear+=1 else
@@ -65,7 +74,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
                 -- another pedestrian used the last free probe this tick.
                 if wasVisible and offset and active then r.retry=t+0.10 end
             end
-        else failed() end
+        else missed(r) end
     end
     if not active then records={} scanAt=0 return end
     local live={}
@@ -77,7 +86,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
     end
     for h in records do if not live[h] then records[h]=nil end end
     if t>=scanAt then
-        scanAt=t+0.10
+        scanAt=t+0.060
         tile=tile%#tiles+1
         local v=tiles[tile]
         local slope=math.tan(math.rad(c.fov)*0.5)
@@ -92,7 +101,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         local forward=cp-sp*b
         local pos={c.at[1]+depth*(-sy*forward+cy*u),c.at[2]+depth*(cy*forward+sy*u),c.at[3]+depth*(sp+b*cp)}
         local list={}
-        find(f,1,pos,math.clamp(depth*slope*0.46*math.sqrt(aspect^2+1/math.max(0.08,sp*sp)),32,240),96,list)
+        find(f,1,pos,math.clamp(depth*slope*0.46*math.sqrt(aspect^2+1/math.max(0.08,sp*sp)),32,240),CAP,list)
         for _,item in list do
             local h=item.h
             if records[h] then
@@ -121,9 +130,9 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
                 table.insert(people,r)
             else records[m.h]=nil end
         end
-        if #people>96 then table.sort(people,function(a,b) return if a.rank==b.rank then a.m.thermalSlot<b.m.thermalSlot else a.rank>b.rank end) end
+        if #people>CAP then table.sort(people,function(a,b) return if a.rank==b.rank then a.m.thermalSlot<b.m.thermalSlot else a.rank>b.rank end) end
         for i,r in people do
-            if i<=96 then
+            if i<=CAP then
                 local m=r.m
                 if m.seen==0 and m.scanPosition then
                     -- Let discovery and the first cover probe share a tick.
@@ -146,17 +155,18 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         inView+=1
         if not r.busy and t-r.issued>=0.10 then
             -- Give existing highlights a small lead without starving new arrivals.
-            r.priority=r.issued-(if r.clear then 0.067 else 0)
+            r.priority=r.issued-(if r.clear then 0.035 else 0)
             table.insert(due,r)
         end
     end
     table.sort(due,function(a,b)
         return if a.priority==b.priority then a.m.thermalSlot<b.m.thermalSlot else a.priority<b.priority
     end)
-    -- 96 / 8 = 12 updates for a full sweep. Keep the normal budget in light scenes.
-    local budget=if inView>72 then 8 else 6
-    -- Reserve shared capacity only when a partial check is due. With
-    -- 96 on screen, retain at least seven ordinary refreshes per tick.
+    -- Keep light scenes at six starts. Target a sweep in roughly ten updates
+    -- and retain the existing fourteen-start ceiling.
+    local budget=math.clamp(math.ceil(inView/10),6,14)
+    -- Allow three batches in flight for slow results. Back off on errors.
+    local capacity=budget*(if t<pauseUntil then 2 else 3)
     local reserve=0
     if #recheck>0 and t>=pauseUntil and extras<3 then
         reserve=if inView>72 then 1 else 2
@@ -164,7 +174,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
     local starts=0
     local examined=0
     for _,r in due do
-        if starts>=budget-reserve or #pending>=budget*2-reserve or examined>=budget*2 then break end
+        if starts>=budget-reserve or #pending>=capacity-reserve or examined>=budget*2 then break end
         examined+=1
         local m=r.m
         if not vise.native.handle_valid(m.h) then r.clear=false continue end
@@ -198,12 +208,12 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         if id and id~=0 then
             r.busy=true
             table.insert(pending,{r=r,id=id,t=t})
-        else r.clear=false r.parts=nil r.batch=nil r.retry=nil failed() break end
+        else missed(r) break end
     end
     -- At most one newly obstructed pose per tick. Never carry a full
     -- silhouette over a blocked result. Sample real joints independently.
     for _,r in recheck do
-        if t<pauseUntil or extras>=3 or starts>=budget or #pending>=budget*2 then break end
+        if t<pauseUntil or extras>=3 or starts>=budget or #pending>=capacity then break end
         local m=r.m
         if not r.retry or r.roof or records[m.h]~=r or r.left==t or r.busy or not vise.native.handle_valid(m.h) then continue end
         local a,p=c.at,m.at
@@ -212,7 +222,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         r.batch=batch
         for i=1,2 do
             local part=if r.hipFirst then 3-i else i
-            if starts>=budget or #pending>=budget*2 then break end
+            if starts>=budget or #pending>=capacity then break end
             local d=offset(m,t,part)
             if not d then continue end
             local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],p[1]+d[1],p[2]+d[2],p[3]+d[3],-1,m.h,7)
@@ -226,12 +236,12 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         break
     end
     if t>=stats.next then
-        log(string.format("Thermal B5.9.1-Z5M probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B7.8 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
 function S.report(t)
-    local shown,riders=0,0
+    local shown,riders,stale=0,0,0
     local found,clear,blocked,partial,roof,unknown,fallback=0,0,0,0,0,0,0
     for _,r in records or {} do
         found+=1
@@ -242,9 +252,10 @@ function S.report(t)
             riders+=1
             if mask==4 then shown+=1 end
         end
+        if r.clear and mask==0 then stale+=1 end
         if mask==4 then clear+=1 elseif mask>0 then partial+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B5.9.1-Z5M  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d BIKE %d/%d",found,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0,shown,riders)
+    return string.format("B7.8  TRACK %d/%d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d EXP %d BIKE %d/%d",found,CAP,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0,stale,shown,riders)
 end
 return S
