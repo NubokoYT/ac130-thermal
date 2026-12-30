@@ -1,4 +1,65 @@
 {
+  "lib/ac130_hud.luau": {
+    "sha256": "8285f45abce0d4fb8fd9bcfe8981ebf2cdb6c74a796c8e2babaaea40d113f9f8",
+    "base": "07ca30225a8d401eff15eae12eeabb43f3810d741cf27cd603a8921947462b14",
+    "edits": [
+      [
+        6,
+        7,
+        "export type Mark = { x: number, y: number, size: number, person: boolean, mask: number?, pose: any } -- middle, 0 to 1 of the picture; size: part of its height\n"
+      ],
+      [
+        91,
+        95,
+        "    local thermal = v.vision == \"THERMAL WHT\" or v.vision == \"THERMAL BLK\"\n    local sideLoss, endLoss = if thermal then 0.22 else 0.55, if thermal then 0.16 else 0.45\n    ui.draw_rect_gradient(0, 0, side, h, 0, 0, 0, sideLoss, 0, 0, 0, 0, 0)\n    ui.draw_rect_gradient(w - side, 0, side, h, 0, 0, 0, 0, 0, 0, 0, sideLoss, 0)\n    ui.draw_rect_gradient(0, 0, w, edge, 0, 0, 0, endLoss, 0, 0, 0, 0, 1)\n    ui.draw_rect_gradient(0, h - edge, w, edge, 0, 0, 0, 0, 0, 0, 0, endLoss, 1)\n"
+      ],
+      [
+        99,
+        101,
+        "    if thermal then\n        -- Keep polarity symmetric. Use grey shades rather than stacking\n        -- translucent white strokes that saturate at every joint.\n        local white = v.vision == \"THERMAL WHT\"\n        local face = if white then 0.955 else 0.045\n        local core = if white then 0.875 else 0.125\n        local sleeve = if white then 0.765 else 0.235\n        local thigh = if white then 0.735 else 0.265\n        local shin = if white then 0.67 else 0.33\n        local exposed = if white then 0.84 else 0.16\n        -- Feather the ends using the same three primitives as the old dot.\n        local function dot(x:number,y:number,r:number,a:number,c:number)\n            local step=math.max(0.8,r*0.50)\n            local edge=r*0.70\n            ui.draw_rect_gradient(x-edge,y-2.5*step,2*edge,step,c,c,c,0,c,c,c,a,1)\n            ui.draw_rect(x-r,y-1.5*step,2*r,3*step,c,c,c,a)\n            ui.draw_rect_gradient(x-edge,y+1.5*step,2*edge,step,c,c,c,a,c,c,c,0,1)\n        end\n"
+      ],
+      [
+        105,
+        107,
+        "            local pts=m.pose\n            if m.mask and m.mask<4 then\n                if pts then\n                    for i=1,2 do\n                        local joint=pts[i]\n                        if joint and bit32.band(m.mask,i)~=0 then\n                            local r=math.clamp(height*(if i==1 then 0.064 else 0.083),1,9)\n                            dot(joint[1]*w,joint[2]*h,r,0.85,if i==1 then face else thigh)\n                        end\n                    end\n                end\n                continue\n"
+      ],
+      [
+        108,
+        117,
+        "            if not pts or not pts[1] or not pts[2] or height<12 then\n                local r=math.clamp(height*0.13,1.6,6)\n                dot(cx,cy,r,0.84,core)\n                continue\n            end\n            local head,hip=pts[1],pts[2]\n            local left,right=pts[3],pts[6]\n            local chestX,chestY=head[1]*0.70+hip[1]*0.30,head[2]*0.70+hip[2]*0.30\n            local dx,dy=0,0\n            if left and right then\n                local sx,sy=(left[1]+right[1])*0.5,(left[2]+right[2])*0.5\n                if ((sx-chestX)*w)^2+((sy-chestY)*h)^2 < height^2*0.035 then\n                    chestX,chestY=sx,sy\n                end\n                -- Estimate hip separation from the projected shoulder axis.\n                dx,dy=(right[1]-left[1])*0.20,(right[2]-left[2])*0.20\n                local span=(dx*w)^2+(dy*h)^2\n                if span>height^2*0.003 then\n                    local k=height*0.05477/math.sqrt(span)\n                    dx,dy=dx*k,dy*k\n"
+      ],
+      [
+        119,
+        119,
+        "            pts[13]={chestX,chestY}\n            local function link(i:number,j:number,width:number,c:number,alpha:number,startPad:number,endPad:number,side:number?)\n                local a,b=pts[i],pts[j]\n                if not a or not b then return end\n                local ax,ay,bx,by=a[1]*w,a[2]*h,b[1]*w,b[2]*h\n                if i==2 then\n                    local sign=if j==9 then -1 else 1\n                    ax+=sign*dx*w\n                    ay+=sign*dy*h\n                elseif i==13 and j~=2 then\n                    -- Slope the shoulders from the base of the neck in pose space.\n                    ax+=(head[1]*w-ax)*0.21\n                    ay+=(head[2]*h-ay)*0.21\n                elseif side then\n                    ax+=side*dx*w*0.98\n                    ay+=side*dy*h*0.98\n                    bx+=side*dx*w*0.35\n                    by+=side*dy*h*0.35\n                end\n                -- Extend the flat ends along the bone so bent limbs meet.\n                -- Bound the direction for nearly end-on bones and collapse\n                -- subpixel segments to a small patch instead of dividing by zero.\n                local ux,uy=bx-ax,by-ay\n                local len2=ux*ux+uy*uy\n                if len2>height*height*0.59 then return end\n                local d=math.max(1.1,width*height)\n                if len2<0.0625 then\n                    local r=d*0.39\n                    ui.draw_rect(ax-r,ay-r,2*r,2*r,c,c,c,alpha)\n                    return\n                end\n                local scale=d/math.sqrt(len2)\n                ux*=scale\n                uy*=scale\n                if i==9 or i==11 then\n                    -- Keep the ankle slim and shade the fuller calf above it.\n                    -- Limit the secondary stroke when the leg points at the lens.\n                    local gain=math.min(1,len2/(d*d*4))*math.clamp((height-20)/10,0,1)\n                    ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c,c,alpha,d)\n                    if gain>0.05 then\n                        ui.draw_line(ax-ux*0.20,ay-uy*0.20,ax+(bx-ax)*0.62,ay+(by-ay)*0.62,thigh,thigh,thigh,0.48*gain,d*1.42)\n                    end\n                    return\n                end\n                ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c,c,alpha,d)\n            end\n            for i=9,11,2 do\n                link(2,i,0.088,thigh,0.84,0.42,0.26)\n                link(i,i+1,0.052,shin,0.82,0.49,0.14)\n            end\n            link(1,13,0.064,exposed,0.80,0,0.34)\n            -- Two overlapping oblique strokes follow the rib cage into the\n            -- pelvis. Projected shoulder separation shrinks in profile.\n            link(13,2,0.126,core,0.62,0.16,0.25,-1)\n            link(13,2,0.126,core,0.62,0.16,0.25,1)\n            for i=3,6,3 do\n                link(13,i,0.079,core,0.74,0.16,0.17)\n                link(i,i+1,0.071,sleeve,0.81,0.34,0.28)\n                link(i+1,i+2,0.050,exposed,0.81,0.46,0.36)\n            end\n            -- Three overlapping strokes form an oval along the head-neck axis.\n            -- The short, wide stroke softens the cheeks. Keep the hot core small.\n            local x,y=head[1]*w,head[2]*h\n            local ux,uy=x-chestX*w,y-chestY*h\n            local len=math.sqrt(ux*ux+uy*uy)\n            if len<height*0.024 then ux,uy=0,-1 else ux,uy=ux/len,uy/len end\n            local r=math.max(0.92,height*0.054)\n            ux*=r\n            uy*=r\n            ui.draw_line(x-ux*0.56,y-uy*0.56,x+ux*0.69,y+uy*0.69,exposed,exposed,exposed,0.54,r*2.10)\n            ui.draw_line(x-ux*0.85,y-uy*0.85,x+ux*0.97,y+uy*0.97,face,face,face,0.72,r*1.65)\n            ui.draw_line(x-ux*1.01,y-uy*1.01,x+ux*1.14,y+uy*1.14,face,face,face,0.69,math.max(1,r*1.06))\n"
+      ],
+      [
+        149,
+        151,
+        "        ui.draw_line(x1 + 1, y1 + 1, x2 + 1, y2 + 1, 0, 0, 0, 0.5, 3)\n        ui.draw_line(x1, y1, x2, y2, 0.96, 0.98, 0.96, 0.85, 2.3)\n"
+      ]
+    ]
+  },
+  "lib/ac130_sight.luau": {
+    "sha256": "4a8aa3ae085dabd0b9b85cc478c7b16c4364705f5e5d15fb48dfe69608be8216"
+  },
+  "lib/ac130_cabin.luau": {
+    "sha256": "92452dfcda2a90d3e6abd3914fec7abc16b8976a8c27144cfbf3db19ffbdd92d"
+  },
+  "lib/ac130_heat.luau": {
+    "sha256": "f37924318a8ba87e2094dcec638c272ff69a0e377cfe4d7c46b1765cb05c9f1e"
+  },
+  "lib/ac130_vision.luau": {
+    "sha256": "fdbe25d3a7296da7a96d1255c7f6238a9c256d256f9720f7d8dc0744094f570a",
+    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
+    "edits": [
+      [
+        9,
+        11,
+        "    { id = \"white\", name = \"THERMAL WHT\", grey = true, negative = false, tint = { 0.34, 0.66 } },\n    { id = \"black\", name = \"THERMAL BLK\", grey = true, negative = true, tint = { 0.66, 0.66 } },\n"
+      ]
+    ]
+  },
   "ac130_gunship.luau": {
     "sha256": "8f1b3a4a6e8e311d386c793ad39fa4a41b4239204a1c5081723f542178af1177",
     "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
@@ -89,71 +150,5 @@
         "            if vision<=2 and boxes_on then\n                vise.ui.draw_text_px(w*0.25,h*0.028,Sight.report(t+late/1000) .. \"  SYNC \" .. tostring(late) .. \"ms\",math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
       ]
     ]
-  },
-  "lib/ac130_sight.luau": {
-    "sha256": "0c2e7ba519fd0d851c1eb83fc41a5d2bbf3ce58a8c2e369afc66ad3118c86f04"
-  },
-  "lib/ac130_vision.luau": {
-    "sha256": "fdbe25d3a7296da7a96d1255c7f6238a9c256d256f9720f7d8dc0744094f570a",
-    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
-    "edits": [
-      [
-        9,
-        11,
-        "    { id = \"white\", name = \"THERMAL WHT\", grey = true, negative = false, tint = { 0.34, 0.66 } },\n    { id = \"black\", name = \"THERMAL BLK\", grey = true, negative = true, tint = { 0.66, 0.66 } },\n"
-      ]
-    ]
-  },
-  "lib/ac130_heat.luau": {
-    "sha256": "f37924318a8ba87e2094dcec638c272ff69a0e377cfe4d7c46b1765cb05c9f1e"
-  },
-  "lib/ac130_hud.luau": {
-    "sha256": "2afbd9f71d60df82a82767996b89dfee774a9ad44ccace7f28d6c1db216e2c59",
-    "base": "07ca30225a8d401eff15eae12eeabb43f3810d741cf27cd603a8921947462b14",
-    "edits": [
-      [
-        6,
-        7,
-        "export type Mark = { x: number, y: number, size: number, person: boolean, mask: number?, pose: any } -- middle, 0 to 1 of the picture; size: part of its height\n"
-      ],
-      [
-        91,
-        95,
-        "    local thermal = v.vision == \"THERMAL WHT\" or v.vision == \"THERMAL BLK\"\n    local sideLoss, endLoss = if thermal then 0.22 else 0.55, if thermal then 0.16 else 0.45\n    ui.draw_rect_gradient(0, 0, side, h, 0, 0, 0, sideLoss, 0, 0, 0, 0, 0)\n    ui.draw_rect_gradient(w - side, 0, side, h, 0, 0, 0, 0, 0, 0, 0, sideLoss, 0)\n    ui.draw_rect_gradient(0, 0, w, edge, 0, 0, 0, endLoss, 0, 0, 0, 0, 1)\n    ui.draw_rect_gradient(0, h - edge, w, edge, 0, 0, 0, 0, 0, 0, 0, endLoss, 1)\n"
-      ],
-      [
-        99,
-        101,
-        "    if thermal then\n        -- Keep polarity symmetric. Use grey shades rather than stacking\n        -- translucent white strokes that saturate at every joint.\n        local white = v.vision == \"THERMAL WHT\"\n        local face = if white then 0.955 else 0.045\n        local core = if white then 0.875 else 0.125\n        local sleeve = if white then 0.765 else 0.235\n        local thigh = if white then 0.735 else 0.265\n        local shin = if white then 0.67 else 0.33\n        local exposed = if white then 0.84 else 0.16\n        -- Feather the ends using the same three primitives as the old dot.\n        local function dot(x:number,y:number,r:number,a:number,c:number)\n            local step=math.max(0.8,r*0.50)\n            local edge=r*0.70\n            ui.draw_rect_gradient(x-edge,y-2.5*step,2*edge,step,c,c,c,0,c,c,c,a,1)\n            ui.draw_rect(x-r,y-1.5*step,2*r,3*step,c,c,c,a)\n            ui.draw_rect_gradient(x-edge,y+1.5*step,2*edge,step,c,c,c,a,c,c,c,0,1)\n        end\n"
-      ],
-      [
-        105,
-        107,
-        "            local pts=m.pose\n            if m.mask and m.mask<4 then\n                if pts then\n                    for i=1,2 do\n                        local joint=pts[i]\n                        if joint and bit32.band(m.mask,i)~=0 then\n                            local r=math.clamp(height*(if i==1 then 0.064 else 0.083),1,9)\n                            dot(joint[1]*w,joint[2]*h,r,0.85,if i==1 then face else thigh)\n                        end\n                    end\n                end\n                continue\n"
-      ],
-      [
-        108,
-        117,
-        "            if not pts or not pts[1] or not pts[2] or height<12 then\n                local r=math.clamp(height*0.13,1.6,6)\n                dot(cx,cy,r,0.84,core)\n                continue\n            end\n            local head,hip=pts[1],pts[2]\n            local left,right=pts[3],pts[6]\n            local chestX,chestY=head[1]*0.70+hip[1]*0.30,head[2]*0.70+hip[2]*0.30\n            local dx,dy=0,0\n            if left and right then\n                local sx,sy=(left[1]+right[1])*0.5,(left[2]+right[2])*0.5\n                if ((sx-chestX)*w)^2+((sy-chestY)*h)^2 < height^2*0.035 then\n                    chestX,chestY=sx,sy\n"
-      ],
-      [
-        118,
-        118,
-        "                -- Estimate hip separation from the projected shoulder axis.\n                dx,dy=(right[1]-left[1])*0.20,(right[2]-left[2])*0.20\n                if (dx*w)^2+(dy*h)^2>height^2*0.005 then dx,dy=0,0 end\n"
-      ],
-      [
-        119,
-        119,
-        "            pts[13]={chestX,chestY}\n            local function link(i:number,j:number,width:number,c:number,alpha:number,startPad:number,endPad:number,side:number?)\n                local a,b=pts[i],pts[j]\n                if not a or not b then return end\n                local ax,ay,bx,by=a[1]*w,a[2]*h,b[1]*w,b[2]*h\n                if i==2 then\n                    local sign=if j==9 then -1 else 1\n                    ax+=sign*dx*w\n                    ay+=sign*dy*h\n                elseif i==13 and j~=2 then\n                    -- Slope the shoulders from the base of the neck in pose space.\n                    ax+=(head[1]*w-ax)*0.21\n                    ay+=(head[2]*h-ay)*0.21\n                elseif side then\n                    ax+=side*dx*w*0.90\n                    ay+=side*dy*h*0.90\n                    bx+=side*dx*w*0.35\n                    by+=side*dy*h*0.35\n                end\n                -- Extend the flat ends along the bone so bent limbs meet.\n                -- Bound the direction for nearly end-on bones and collapse\n                -- subpixel segments to a small patch instead of dividing by zero.\n                local ux,uy=bx-ax,by-ay\n                local len2=ux*ux+uy*uy\n                if len2>height*height*0.59 then return end\n                local d=math.max(1.1,width*height)\n                if len2<0.0625 then\n                    local r=d*0.39\n                    ui.draw_rect(ax-r,ay-r,2*r,2*r,c,c,c,alpha)\n                    return\n                end\n                local scale=d/math.sqrt(len2)\n                ux*=scale\n                uy*=scale\n                ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c,c,alpha,d)\n            end\n            for i=9,11,2 do\n                link(2,i,0.088,thigh,0.84,0.42,0.26)\n                link(i,i+1,0.062,shin,0.81,0.40,0.10)\n            end\n            link(1,13,0.074,exposed,0.85,0,0.34)\n            -- Two overlapping oblique strokes follow the rib cage into the\n            -- pelvis. Projected shoulder separation shrinks in profile.\n            link(13,2,0.116,core,0.69,0.24,0.29,-1)\n            link(13,2,0.116,core,0.69,0.24,0.29,1)\n            for i=3,6,3 do\n                link(13,i,0.079,core,0.74,0.16,0.17)\n                link(i,i+1,0.071,sleeve,0.81,0.34,0.28)\n                link(i+1,i+2,0.055,exposed,0.82,0.44,0.16)\n            end\n            -- Feather across the cheeks with two gradients. A narrower\n            -- upper band softens the top edge.\n            local x,y=head[1]*w,head[2]*h\n            local r=math.max(0.9,height*0.054)\n            ui.draw_rect_gradient(x-r,y-r,r,2*r,face,face,face,0.24,face,face,face,0.95,0)\n            ui.draw_rect_gradient(x,y-r,r,2*r,face,face,face,0.95,face,face,face,0.24,0)\n            ui.draw_rect_gradient(x-r*0.61,y-r*1.36,r*1.22,r*0.97,face,face,face,0,face,face,face,0.75,1)\n"
-      ],
-      [
-        149,
-        151,
-        "        ui.draw_line(x1 + 1, y1 + 1, x2 + 1, y2 + 1, 0, 0, 0, 0.5, 3)\n        ui.draw_line(x1, y1, x2, y2, 0.96, 0.98, 0.96, 0.85, 2.3)\n"
-      ]
-    ]
-  },
-  "lib/ac130_cabin.luau": {
-    "sha256": "92452dfcda2a90d3e6abd3914fec7abc16b8976a8c27144cfbf3db19ffbdd92d"
   }
 }
