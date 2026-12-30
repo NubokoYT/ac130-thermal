@@ -1,5 +1,6 @@
--- Beta 3.3. Only the thermal pedestrian overlay uses this state.
+-- Beta 3.4. Only the thermal pedestrian overlay uses this state.
 local S={}
+local extras=0
 local owner, records, pending, tile, scanAt, serial, stats
 local hit,point,normal,entity=buffer.create(16),buffer.create(16),buffer.create(16),buffer.create(16)
 local tiles={{0,0},{-1,1},{1,-1},{1,1},{-1,-1},{0,1},{0,-1},{1,0},{-1,0}}
@@ -12,29 +13,53 @@ local function inside(cam,p,aspect,project)
     local x,y=project(cam,p,aspect)
     return x and x>0 and x<1 and y>0 and y<1
 end
-function S.visible(m,t)
+-- 0 = hidden, 1 = head, 2 = pelvis, 3 = both samples, 4 = normal pose.
+function S.mask(m,t)
     local r=records and records[m.h]
-    return r and r.m==m and r.clear and math.abs(t-r.checked)<0.48
+    if not r or r.m~=m then return 0 end
+    if r.clear and math.abs(t-r.checked)<0.48 then return 4 end
+    if r.parts and math.abs(t-r.partTime)<0.24 then return r.parts end
+    return 0
 end
-function S.update(f,c,aspect,project,find,num,call,active,log)
+function S.visible(m,t)
+    return S.mask(m,t)>0
+end
+function S.update(f,c,aspect,project,find,num,call,active,log,offset)
     local t=c.t
     if owner~=f.track then
-        owner=f.track records={} pending={} tile=0 scanAt=0 serial=0
+        extras=0 owner=f.track records={} pending={} tile=0 scanAt=0 serial=0
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
+    local recheck={}
     for i=#pending,1,-1 do
         local q=pending[i]
         local ok,status=call("SHAPETEST::GET_SHAPE_TEST_RESULT","i32,buf,buf,buf,buf,b->u32",q.id,hit,point,normal,entity,false)
         if ok and status==1 and t-q.t<0.35 then continue end
         table.remove(pending,i)
         local r=q.r
+        local valid=ok and status==2 and t-q.t<0.35
+        if q.part then
+            extras-=1
+            if r.batch~=q.batch or records[r.m.h]~=r then continue end
+            if valid and buffer.readi32(hit,0)==0 then
+                r.parts=bit32.bor(r.parts or 0,q.part)
+                r.partTime=q.t
+            elseif not valid then stats.failed+=1 end
+            continue
+        end
         r.busy=false
-        r.clear=false
+        local wasVisible=S.visible(r.m,t)
+        r.clear=false r.parts=nil r.batch=nil
         if r.left and r.left>=q.t then continue end
-        if ok and status==2 and t-q.t<0.35 then
+        if valid then
             r.checked=q.t
             r.clear=buffer.readi32(hit,0)==0
-            if r.clear then stats.clear+=1 else stats.blocked+=1 end
+            if r.clear then stats.clear+=1 else
+                stats.blocked+=1
+                if wasVisible and offset and active and records[r.m.h]==r then
+                    table.insert(recheck,r)
+                end
+            end
         else stats.failed+=1 end
     end
     if not active then records={} scanAt=0 return end
@@ -99,7 +124,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
     for _,m in owner.marks do
         if not m.person or m.seen==0 then continue end
         local r=records[m.h]
-        if not inside(c,m.at,aspect,project) then r.clear=false r.left=t continue end
+        if not inside(c,m.at,aspect,project) then r.clear=false r.parts=nil r.batch=nil r.left=t continue end
         inView+=1
         if not r.busy and t-r.issued>=0.10 then
             -- Give existing highlights a small lead without starving new arrivals.
@@ -114,7 +139,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
     local budget=if inView>72 then 8 else 6
     local starts=0
     for _,r in due do
-        if starts>=budget or #pending>=budget*2 then break end
+        if starts>=budget or #pending-extras>=budget*2 then break end
         local m=r.m
         if not vise.native.handle_valid(m.h) then r.clear=false continue end
         r.issued=t
@@ -126,20 +151,41 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
         if id and id~=0 then
             r.busy=true
             table.insert(pending,{r=r,id=id,t=t})
-        else r.clear=false stats.failed+=1 end
+        else r.clear=false r.parts=nil r.batch=nil stats.failed+=1 end
+    end
+    -- At most one newly obstructed pose per tick. Never carry a full
+    -- silhouette over a blocked result. Sample real joints independently.
+    for _,r in recheck do
+        if extras>=3 then break end
+        local m=r.m
+        if records[m.h]~=r or r.left==t or r.busy or not vise.native.handle_valid(m.h) then continue end
+        local a,p=c.at,m.at
+        local batch={}
+        r.batch=batch
+        for part=1,2 do
+            local d=offset(m,t,part)
+            if not d then continue end
+            local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],p[1]+d[1],p[2]+d[2],p[3]+d[3],-1,m.h,7)
+            if id and id~=0 then
+                extras+=1
+                table.insert(pending,{r=r,id=id,t=t,batch=batch,part=part})
+            else stats.failed+=1 end
+        end
+        break
     end
     if t>=stats.next then
-        log(string.format("Thermal B3.3 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B3.4 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
 function S.report(t)
-    local found,clear,blocked=0,0,0
+    local found,clear,blocked,partial=0,0,0,0
     for _,r in records or {} do
         found+=1
-        if S.visible(r.m,t) then clear+=1
+        local mask=S.mask(r.m,t)
+        if mask==4 then clear+=1 elseif mask>0 then partial+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B3.3  TRACK %d  CLEAR %d  BLOCK %d  OTHER %d  ERR %d",found,clear,blocked,found-clear-blocked,if stats then stats.failed else 0)
+    return string.format("B3.4  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ERR %d",found,clear,partial,blocked,if stats then stats.failed else 0)
 end
 return S

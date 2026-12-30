@@ -8,3 +8,4 @@ Git tag | Local archive | SHA-256 | Script tree files
 `beta-3.1` | AC130-Thermal-Beta3.1.zip | `38b6a8654773a38ad8687841f7da7da863bad6e44bcae9df16bcbc094ff82456` | 5
 `beta-3.2` | AC130-Thermal-Beta3.2.zip | `0ed72fcaecb197ef59dd6c79aa389d71af97484d159d50dffbabe4f178f1799a` | 5
 `beta-3.3` | AC130-Thermal-Beta3.3.zip | `f6dddc79d42dd49a3fbd7065b2d026c7e955e43c829bd64e2ed50c1249cebe13` | 5
+`beta-3.4` | AC130-Thermal-Beta3.4.zip | `90e6f32f4dd98ac976cfa89a839d367ebdf5c3b77ad71e78c749b94143c859bb` | 5

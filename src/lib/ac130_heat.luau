@@ -33,6 +33,11 @@ function Heat.sample(m,at,t,num,vec)
     end
     c.idx={} c.next=t+0.65
 end
+function Heat.offset(m,t,index)
+    local c=cache[m]
+    if c and c.pose and math.abs(t-c.time)<0.20 then return c.pose[index] end
+    return nil
+end
 function Heat.project(m,t,base,cam,aspect,project)
     local c=cache[m]
     if not c or not c.pose or math.abs(t-c.time)>0.28 then return nil end
