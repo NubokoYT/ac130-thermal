@@ -1,6 +1,6 @@
 {
   "ac130_gunship.luau": {
-    "sha256": "dd4d22fce90ff64f4c88819de77d7fc9759ca288973c43d692009f509b922f65",
+    "sha256": "36142e25eb97388b0ad5329b7ae066d5c39706168a6e60d24079e4f6c13d7474",
     "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
     "edits": [
       [
@@ -37,11 +37,16 @@
         1850,
         1851,
         "                            table.insert(marks, { x = x, y = y, size = Hud.size(if m.person then 2.4 else 4.5, deep, camera.fov), pose = if m.person and vision <= 2 then Heat.project(m,t,Marks.place(m,t),camera,aspect,Marks.project) else nil, person = m.person })\n"
+      ],
+      [
+        1868,
+        1868,
+        "            if vision<=2 and boxes_on then\n                vise.ui.draw_text_px(w*0.33,h*0.105,Sight.report(t+late/1000),math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
       ]
     ]
   },
   "lib/ac130_sight.luau": {
-    "sha256": "08d2787a4bd55737737584b0e65dcbe7e99ed7ad1db303a7ef8f9e35e92529d0"
+    "sha256": "b369d07263449493b394259208ab9c7d9bd864d4b66f9445d89150b9e00c0253"
   },
   "lib/ac130_heat.luau": {
     "sha256": "9a9dd4a03e7ad1f89767f93613438a1bfdf055434cdc4d4b97f1aeb4e5f90cca"

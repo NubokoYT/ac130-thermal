@@ -1,4 +1,4 @@
--- Beta 3. Only the thermal pedestrian overlay uses this state.
+-- Beta 3.1. Only the thermal pedestrian overlay uses this state.
 local S={}
 local owner, records, pending, tile, scanAt, cursor, stats
 local hit,point,normal,entity=buffer.create(16),buffer.create(16),buffer.create(16),buffer.create(16)
@@ -48,7 +48,11 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
         local pitch,yaw=math.rad(c.pitch),math.rad(c.yaw)
         local sp,cp,sy,cy=math.sin(pitch),math.cos(pitch),math.sin(yaw),math.cos(yaw)
         local u,b=v[1]*slope*aspect*0.67,v[2]*slope*0.67
-        local depth=f.aim.range*math.clamp(-sp/math.min(-0.08,sp+b*cp),0.55,2.4)
+        -- Aim.lens advances the eye along the sight line. The aim range starts at the aircraft.
+        local dx,dy,dz=c.at[1]-f.at[1],c.at[2]-f.at[2],c.at[3]-f.at[3]
+        local advance=math.sqrt(dx*dx+dy*dy+dz*dz)
+        local remaining=math.max(1,f.aim.range-advance)
+        local depth=remaining*math.clamp(sp/math.min(-0.08,sp+b*cp),0.55,2.4)
         local forward=cp-sp*b
         local pos={c.at[1]+depth*(-sy*forward+cy*u),c.at[2]+depth*(cy*forward+sy*u),c.at[3]+depth*(sp+b*cp)}
         local list={}
@@ -99,8 +103,17 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
         else r.clear=false stats.failed+=1 end
     end
     if t>=stats.next then
-        log(string.format("Thermal B3 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B3.1 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
+end
+function S.report(t)
+    local found,clear,blocked=0,0,0
+    for _,r in records or {} do
+        found+=1
+        if S.visible(r.m,t) then clear+=1
+        elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
+    end
+    return string.format("B3.1  TRACK %d  CLEAR %d  BLOCK %d  ERR %d",found,clear,blocked,if stats then stats.failed else 0)
 end
 return S
