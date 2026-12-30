@@ -6,9 +6,11 @@ the modified VISE source, Dear ImGui 1.91.6 and six overlay scripts.
 No built Windows DLL is included.
 
 BUILD
-1. Extract to a short writable path such as C:\AC5. Use Visual Studio 2022
-   with Desktop development with C++, recent v143 tools and Windows SDK.
-   Install CMake 3.24 or later on PATH.
+1. Extract to a short writable path such as C:\AC5. Use Visual Studio 2022 or 2026
+   with Desktop development with C++, x64 MSVC tools and Windows SDK.
+   Build Tools also works. Portable CMake 4.2.3 x64 is included.
+   No separate CMake install or PATH edit is required.
+   The portable folder comes from the PyPI cmake 4.2.3 win_amd64 wheel.
 2. Run build.cmd. It builds the custom core and tests the HLSL with Windows
    D3DCompiler (ps_5_0). It leaves the game alone. See build.log on failure.
 3. Only after Success, use build\result\vise_core.dll. The thermal.cso
