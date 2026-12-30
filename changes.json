@@ -1,0 +1,17 @@
+{
+  "lib/ac130_vision.luau": {
+    "sha256": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
+    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
+    "edits": []
+  },
+  "lib/ac130_hud.luau": {
+    "sha256": "07ca30225a8d401eff15eae12eeabb43f3810d741cf27cd603a8921947462b14",
+    "base": "07ca30225a8d401eff15eae12eeabb43f3810d741cf27cd603a8921947462b14",
+    "edits": []
+  },
+  "ac130_gunship.luau": {
+    "sha256": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
+    "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
+    "edits": []
+  }
+}
