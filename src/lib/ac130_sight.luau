@@ -1,4 +1,4 @@
--- Beta 3.5. Only the thermal pedestrian overlay uses this state.
+-- Beta 3.6. Only the thermal pedestrian overlay uses this state.
 local S={}
 local extras=0
 local pauseUntil=0
@@ -159,7 +159,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         r.issued=t
         if cabin and (not r.nextSeat or t>=r.nextSeat) then
             r.roof,r.unknown=cabin(m.h,call)
-            r.nextSeat=t+0.24
+            r.nextSeat=t+0.32+0.012*(m.thermalSlot%7)
         end
         if r.roof then
             r.clear=false r.parts=nil r.batch=nil r.retry=nil r.checked=-10
@@ -201,20 +201,20 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         break
     end
     if t>=stats.next then
-        log(string.format("Thermal B3.5 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B3.6 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
 function S.report(t)
-    local found,clear,blocked,partial,roof,unknown=0,0,0,0,0,0
+    local found,clear,blocked,partial,roof,unknown,fallback=0,0,0,0,0,0,0
     for _,r in records or {} do
         found+=1
         if r.unknown then unknown+=1 end
-        if r.roof then roof+=1 continue end
+        if r.roof then if r.unknown then fallback+=1 else roof+=1 end continue end
         local mask=S.mask(r.m,t)
         if mask==4 then clear+=1 elseif mask>0 then partial+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B3.5  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  UNK %d  ERR %d",found,clear,partial,blocked,roof,unknown,if stats then stats.failed else 0)
+    return string.format("B3.6  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d",found,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0)
 end
 return S
