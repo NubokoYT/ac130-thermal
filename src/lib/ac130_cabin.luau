@@ -4,9 +4,14 @@ function Cabin.closed(h,call)
     local ok,seated=call("PED::IS_PED_IN_ANY_VEHICLE","h,b,b,b->b",h,false,false,false)
     if not ok or type(seated)~="boolean" then return nil,true end
     if not seated then return false end
+    -- Check the person before classifying the mount. Some hosts only resolve the hash.
+    local bikeOK,bike=call("PED::IS_PED_ON_ANY_BIKE","h->b",h)
+    if not bikeOK or bike~=true then
+        bikeOK,bike=call("0x94C74948338D2A83","h->b",h)
+    end
+    if bikeOK and bike==true then return false,false,true end
     local function unresolved()
-        local bikeOK,bike=call("0x94C74948338D2A83","h->b",h)
-        return not (bikeOK and bike==true),true
+        return true,true,false
     end
     local valid,v=call("PED::GET_VEHICLE_PED_IS_IN","h,b->h",h,false)
     if not valid or not v or not vise.native.handle_valid(v) then
@@ -17,11 +22,12 @@ function Cabin.closed(h,call)
     if not known or not model then return unresolved() end
     local classified,car=call("VEHICLE::IS_THIS_MODEL_A_CAR","u64->b",tostring(model))
     if not classified then classified,car=call("0x6241EB3F464A92E9","u64->b",tostring(model)) end
-    if not classified or type(car)~="boolean" then return unresolved() end
-    if not car then
-        -- A non-car can still have a closed cabin. Keep exposed riders visible.
-        local bikeOK,bike=call("0x94C74948338D2A83","h->b",h)
-        if bikeOK and bike==true then return false end
+    if not classified or car~=true then
+        local available,isBike=call("VEHICLE::IS_THIS_MODEL_A_BIKE","u64->b",tostring(model))
+        if available and isBike==true then return false,false,true end
+        if not classified or car~=false then return unresolved() end
+        -- Without a model check use 5.8's non-car treatment. Keep scene occlusion.
+        if not available or isBike~=false then return false,true,false end
         local okRoof,covered=call("0x1D786AA96BCE2FAF","h->b",v)
         if okRoof and type(covered)=="boolean" then return covered end
         return false,true

@@ -1,4 +1,4 @@
--- Beta 5.9. Only the thermal pedestrian overlay uses this state.
+-- Beta 5.9.1. Only the thermal pedestrian overlay uses this state.
 local S={}
 local extras=0
 local pauseUntil=0
@@ -170,9 +170,9 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         if not vise.native.handle_valid(m.h) then r.clear=false continue end
         r.issued=t
         if cabin and (not r.nextSeat or t>=r.nextSeat) then
-            local closed,unknown=cabin(m.h,call)
+            local closed,unknown,rider=cabin(m.h,call)
             -- A failed seat query must not clear a previously confirmed roof.
-            if closed~=nil then r.roof=closed end
+            if closed~=nil then r.roof=closed r.rider=rider==true end
             r.unknown=unknown
             r.nextSeat=t+(if unknown then 0.16 else 0.24)+0.012*(m.thermalSlot%7)
         end
@@ -182,8 +182,18 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         end
         local p=m.at
         local a=c.at
+        -- Test a seated rider at the upper torso so the saddle does not mask the body.
+        local x,y,z=p[1],p[2],p[3]+0.26
+        if r.rider and offset then
+            local head,hip=offset(m,t,1),offset(m,t,2)
+            if head and hip then
+                x=p[1]+head[1]*.72+hip[1]*.28
+                y=p[2]+head[2]*.72+hip[2]*.28
+                z=p[3]+head[3]*.72+hip[3]*.28
+            end
+        end
         -- Ignore the queried NPC. Only a completed, unobstructed probe authorizes drawing.
-        local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],p[1],p[2],p[3]+0.26,-1,m.h,7)
+        local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],x,y,z,-1,m.h,7)
         starts+=1
         if id and id~=0 then
             r.busy=true
@@ -216,20 +226,25 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         break
     end
     if t>=stats.next then
-        log(string.format("Thermal B5.9-Z5M probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B5.9.1-Z5M probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
 function S.report(t)
+    local shown,riders=0,0
     local found,clear,blocked,partial,roof,unknown,fallback=0,0,0,0,0,0,0
     for _,r in records or {} do
         found+=1
         if r.unknown then unknown+=1 end
         if r.roof then if r.unknown then fallback+=1 else roof+=1 end continue end
         local mask=S.mask(r.m,t)
+        if r.rider and r.left~=t and math.abs(t-r.issued)<.5 then
+            riders+=1
+            if mask==4 then shown+=1 end
+        end
         if mask==4 then clear+=1 elseif mask>0 then partial+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B5.9-Z5M  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d",found,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0)
+    return string.format("B5.9.1-Z5M  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d BIKE %d/%d",found,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0,shown,riders)
 end
 return S
