@@ -1,0 +1,11 @@
+out/
+node_modules/
+*.zip
+*.bundle
+*.dll
+*.exe
+*.log
+*.cso
+*.asi
+build/
+__pycache__/

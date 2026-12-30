@@ -1,0 +1,1 @@
+{"name":"ac130-thermal","private":true,"scripts":{"test":"cd out/scripts && node ../../test.mjs ac130_gunship.luau lib/ac130_hud.luau lib/ac130_vision.luau lib/ac130_vehicle.luau lib/ac130_cabin.luau lib/ac130_sight.luau lib/ac130_heat.luau"},"dependencies":{"luau-web":"1.5.1"}}
