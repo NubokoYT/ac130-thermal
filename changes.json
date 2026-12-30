@@ -1,86 +1,6 @@
 {
-  "ac130_gunship.luau": {
-    "sha256": "ea84024429cf89324d4f8a1fd273a4287900f7aa4c74a7ed54d70f9b6812922d",
-    "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
-    "edits": [
-      [
-        8,
-        8,
-        "local Cabin = require(\"ac130_cabin\")\nlocal Sight = require(\"ac130_sight\")\nlocal Heat = require(\"ac130_heat\")\n"
-      ],
-      [
-        450,
-        451,
-        "                    table.insert(into, { h = h, person = kind == PED, far = Orbit.distance(at, around), scanPosition = at })\n"
-      ],
-      [
-        531,
-        532,
-        "    elseif is(\"PED::IS_PED_IN_ANY_VEHICLE\", \"h,b,b,b->b\", me, false, false, false) then\n"
-      ],
-      [
-        1285,
-        1286,
-        "    if not boxes_on or f.scout_t > 0 then\n"
-      ],
-      [
-        1289,
-        1290,
-        "    f.scout = if vision <= 2 or f.scout == PED then VEHICLE else PED\n"
-      ],
-      [
-        1306,
-        1307,
-        "        local slot = if vision <= 2 and m.person then m.thermalSlot or i else i\n        local ours = m.seen < 2 or (slot + f.frames) % 2 == 0\n"
-      ],
-      [
-        1310,
-        1310,
-        "            if m.person and vision <= 2 and f.aim.zoom >= 2 and Sight.visible(m,camera.t) then\n                Heat.sample(m,at,camera.t,number,vector)\n            end\n"
-      ],
-      [
-        1440,
-        1440,
-        "    -- Remember the near-limit correction so the next clear frame cannot\n    -- immediately jump the eye forward again during a rooftop pan.\n    if near>0 and not d.lock and not exact and not f.nav.move then\n        f.reach=math.min(f.reach,f.aim.range)\n    end\n"
-      ],
-      [
-        1484,
-        1484,
-        "        Sight.update(f,pose,aspect,Marks.project,find,number,call,vision<=2,put,if f.aim.zoom>=2 then Heat.offset else nil,Cabin.closed)\n"
-      ],
-      [
-        1847,
-        1848,
-        "                    if m.seen > 0 and (not m.person or vision>2 or Sight.visible(m,t + late / 1000)) then\n"
-      ],
-      [
-        1850,
-        1851,
-        "                            table.insert(marks, { x = x, y = y, size = Hud.size(if m.person then 2.4 else 4.5, deep, camera.fov), mask = if m.person and vision <= 2 then Sight.mask(m,t+late/1000) else 4, pose = if m.person and vision <= 2 then Heat.project(m,t,Marks.place(m,t),camera,aspect,Marks.project) else nil, person = m.person })\n"
-      ],
-      [
-        1868,
-        1868,
-        "            if vision<=2 and boxes_on then\n                vise.ui.draw_text_px(w*0.25,h*0.028,Sight.report(t+late/1000),math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
-      ]
-    ]
-  },
-  "lib/ac130_sight.luau": {
-    "sha256": "9529e2fab6315c809182c119372c204a73f4258bbf6f01ebd09f7d15b1c27f28"
-  },
-  "lib/ac130_vision.luau": {
-    "sha256": "fdbe25d3a7296da7a96d1255c7f6238a9c256d256f9720f7d8dc0744094f570a",
-    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
-    "edits": [
-      [
-        9,
-        11,
-        "    { id = \"white\", name = \"THERMAL WHT\", grey = true, negative = false, tint = { 0.34, 0.66 } },\n    { id = \"black\", name = \"THERMAL BLK\", grey = true, negative = true, tint = { 0.66, 0.66 } },\n"
-      ]
-    ]
-  },
-  "lib/ac130_heat.luau": {
-    "sha256": "0d03d689622ae9814ffe25635f6ea6f84a42c0d71530ced47225bc3f457d9179"
+  "lib/ac130_cabin.luau": {
+    "sha256": "92452dfcda2a90d3e6abd3914fec7abc16b8976a8c27144cfbf3db19ffbdd92d"
   },
   "lib/ac130_hud.luau": {
     "sha256": "9c6fd2a752eee6bda84ec9091d21602d195a9bd279081f89e768880106c5fe31",
@@ -123,7 +43,102 @@
       ]
     ]
   },
-  "lib/ac130_cabin.luau": {
-    "sha256": "92452dfcda2a90d3e6abd3914fec7abc16b8976a8c27144cfbf3db19ffbdd92d"
+  "lib/ac130_heat.luau": {
+    "sha256": "f37924318a8ba87e2094dcec638c272ff69a0e377cfe4d7c46b1765cb05c9f1e"
+  },
+  "lib/ac130_vision.luau": {
+    "sha256": "fdbe25d3a7296da7a96d1255c7f6238a9c256d256f9720f7d8dc0744094f570a",
+    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
+    "edits": [
+      [
+        9,
+        11,
+        "    { id = \"white\", name = \"THERMAL WHT\", grey = true, negative = false, tint = { 0.34, 0.66 } },\n    { id = \"black\", name = \"THERMAL BLK\", grey = true, negative = true, tint = { 0.66, 0.66 } },\n"
+      ]
+    ]
+  },
+  "lib/ac130_sight.luau": {
+    "sha256": "cf85ba5e0ddea82665e8f0bcb73c322efa32cf1c5e473484af3fa267b6545cbf"
+  },
+  "ac130_gunship.luau": {
+    "sha256": "a436ba33cc6b164622664f620b7e808f881b3896fedbc15500354ed0f56e0027",
+    "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
+    "edits": [
+      [
+        8,
+        8,
+        "local Cabin = require(\"ac130_cabin\")\nlocal Sight = require(\"ac130_sight\")\nlocal Heat = require(\"ac130_heat\")\n"
+      ],
+      [
+        450,
+        451,
+        "                    table.insert(into, { h = h, person = kind == PED, far = Orbit.distance(at, around), scanPosition = at })\n"
+      ],
+      [
+        531,
+        532,
+        "    elseif is(\"PED::IS_PED_IN_ANY_VEHICLE\", \"h,b,b,b->b\", me, false, false, false) then\n"
+      ],
+      [
+        1285,
+        1286,
+        "    if not boxes_on or f.scout_t > 0 then\n"
+      ],
+      [
+        1289,
+        1290,
+        "    f.scout = if vision <= 2 or f.scout == PED then VEHICLE else PED\n"
+      ],
+      [
+        1303,
+        1303,
+        "    local due = {}\n"
+      ],
+      [
+        1306,
+        1308,
+        "        local slot = if vision <= 2 and m.person then m.thermalSlot or i else i\n        local ours = m.seen < 2 or (slot + f.frames) % 2 == 0\n        local scanned = ours and m.person and vision<=2 and m.scanAt==camera.t and m.scanPosition\n        local at = if scanned then scanned elseif ours and vise.native.handle_valid(m.h) and dead(m.h) == false then at_of(m.h) else nil\n"
+      ],
+      [
+        1310,
+        1310,
+        "            if m.person and vision <= 2 and f.aim.zoom >= 2 and Sight.visible(m,camera.t) then\n                Heat.enqueue(due,m,camera.t)\n            end\n"
+      ],
+      [
+        1335,
+        1335,
+        "    Heat.refresh(due,camera.t,number,vector)\n"
+      ],
+      [
+        1440,
+        1440,
+        "    -- Remember the near-limit correction so the next clear frame cannot\n    -- immediately jump the eye forward again during a rooftop pan.\n    if near>0 and not d.lock and not exact and not f.nav.move then\n        f.reach=math.min(f.reach,f.aim.range)\n    end\n"
+      ],
+      [
+        1484,
+        1484,
+        "        Sight.update(f,pose,aspect,Marks.project,find,number,call,vision<=2,put,if f.aim.zoom>=2 then Heat.offset else nil,Cabin.closed)\n"
+      ],
+      [
+        1846,
+        1846,
+        "                local lens = Heat.lens(camera,aspect)\n"
+      ],
+      [
+        1847,
+        1849,
+        "                    if m.seen > 0 and (not m.person or vision>2 or Sight.visible(m,t + late / 1000)) then\n                        local base = Marks.place(m,t)\n                        local x, y, deep = Marks.project(camera, base, aspect)\n"
+      ],
+      [
+        1850,
+        1851,
+        "                            table.insert(marks, { x = x, y = y, size = Hud.size(if m.person then 2.4 else 4.5, deep, camera.fov), mask = if m.person and vision <= 2 then Sight.mask(m,t+late/1000) else 4, pose = if m.person and vision <= 2 then Heat.project(m,t,base,camera,aspect,Marks.project,lens) else nil, person = m.person })\n"
+      ],
+      [
+        1868,
+        1868,
+        "            if vision<=2 and boxes_on then\n                vise.ui.draw_text_px(w*0.25,h*0.028,Sight.report(t+late/1000),math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
+      ]
+    ]
   }
 }

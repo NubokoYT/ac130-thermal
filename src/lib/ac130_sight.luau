@@ -1,4 +1,4 @@
--- Beta 4.4. Only the thermal pedestrian overlay uses this state.
+-- Beta 4.5. Only the thermal pedestrian overlay uses this state.
 local S={}
 local extras=0
 local pauseUntil=0
@@ -95,11 +95,16 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         find(f,1,pos,math.clamp(depth*slope*0.46*math.sqrt(aspect^2+1/math.max(0.08,sp*sp)),32,240),96,list)
         for _,item in list do
             local h=item.h
-            if records[h] then records[h].last=t
+            if records[h] then
+                records[h].last=t
+                records[h].m.scanAt=t
+                records[h].m.scanPosition=item.scanPosition
             else
                 local m={h=h,person=true,seen=0,at={0,0,0},v={0,0,0},t=-1}
                 register(m,t)
                 records[h].position=item.scanPosition
+                m.scanAt=t
+                m.scanPosition=item.scanPosition
                 table.insert(owner.marks,m)
             end
         end
@@ -108,7 +113,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
             if not m.person then table.insert(keep,m) continue end
             local r=records[m.h]
             -- Rank new arrivals using the position already read during discovery.
-            local pos=if m.seen>0 then m.at else r.position
+            local pos=if m.scanAt==t and m.scanPosition then m.scanPosition elseif m.seen>0 then m.at else r.position
             local on=pos and inside(c,pos,aspect,project)
             if on or t-r.last<1.6 then
                 -- Stable ties keep the same people during overlapping tile scans.
@@ -118,7 +123,14 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         end
         if #people>96 then table.sort(people,function(a,b) return if a.rank==b.rank then a.m.thermalSlot<b.m.thermalSlot else a.rank>b.rank end) end
         for i,r in people do
-            if i<=96 then table.insert(keep,r.m) else records[r.m.h]=nil end
+            if i<=96 then
+                local m=r.m
+                if m.seen==0 and m.scanPosition then
+                    -- Let discovery and the first cover probe share a tick.
+                    m.at,m.t,m.seen=m.scanPosition,t,1
+                end
+                table.insert(keep,m)
+            else records[r.m.h]=nil end
         end
         owner.marks=keep
     end
@@ -201,7 +213,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         break
     end
     if t>=stats.next then
-        log(string.format("Thermal B4.4 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B4.5 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
@@ -215,6 +227,6 @@ function S.report(t)
         if mask==4 then clear+=1 elseif mask>0 then partial+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B4.4  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d",found,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0)
+    return string.format("B4.5  TRACK %d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d",found,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0)
 end
 return S

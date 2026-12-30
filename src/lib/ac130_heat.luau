@@ -38,10 +38,53 @@ function Heat.offset(m,t,index)
     if c and c.pose and math.abs(t-c.time)<0.20 then return c.pose[index] end
     return nil
 end
-function Heat.project(m,t,base,cam,aspect,project)
+-- Only queue people with a fresh anchor. Oldest deadlines first within
+-- each position-update cohort. New poses get the first available slots.
+function Heat.enqueue(due,m,t)
+    local c=cache[m]
+    if not c or t>=c.next then table.insert(due,m) end
+end
+function Heat.refresh(due,t,num,vec)
+    local limit=18
+    if #due>limit then
+        table.sort(due,function(a,b)
+            local x,y=cache[a],cache[b]
+            local u,v=if x then x.next else -1,if y then y.next else -1
+            return if u==v then a.thermalSlot<b.thermalSlot else u<v
+        end)
+    end
+    for i=1,math.min(limit,#due) do
+        local m=due[i]
+        Heat.sample(m,m.at,t,num,vec)
+    end
+end
+-- Same projection as Marks.project, factoring out per-camera trigonometry.
+function Heat.lens(cam,aspect)
+    local sy,cy=math.sin(cam.yaw),math.cos(cam.yaw)
+    local sp,cp=math.sin(cam.pitch),math.cos(cam.pitch)
+    local sr,cr=math.sin(cam.roll),math.cos(cam.roll)
+    local k=0.5/math.tan(math.rad(cam.fov)*0.5)
+    return function(x,y,z)
+        local f=cy*y-sy*x
+        local d=cp*f+sp*z
+        if d<1 then return nil,0 end
+        local r,u=cy*x+sy*y,cp*z-sp*f
+        local scale=k/d
+        return 0.5+(cr*r-sr*u)*scale/aspect,0.5-(sr*r+cr*u)*scale
+    end
+end
+function Heat.project(m,t,base,cam,aspect,project,lens)
     local c=cache[m]
     if not c or not c.pose or math.abs(t-c.time)>0.28 then return nil end
-    local pts={}
+    local pts=table.create(13)
+    if lens then
+        local a,b,d=base[1]-cam.at[1],base[2]-cam.at[2],base[3]-cam.at[3]
+        for i,v in c.pose do
+            local x,y=lens(a+v[1],b+v[2],d+v[3])
+            if x then pts[i]={x,y} end
+        end
+        return pts
+    end
     for i,v in c.pose do
         local x,y=project(cam,{base[1]+v[1],base[2]+v[2],base[3]+v[3]},aspect)
         if x then pts[i]={x,y} end
