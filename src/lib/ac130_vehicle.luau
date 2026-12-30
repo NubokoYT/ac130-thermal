@@ -1,4 +1,4 @@
--- B5.7. Cosmetic vehicle heat only. Keep separate from contact selection.
+-- B5.8. Cosmetic vehicle heat only. Keep separate from contact selection.
 local V={}
 local owner,records,active=nil,{},{}
 local parts={{"engine","engineblock"},{"wheel_lf","veh_wheel_lf"},{"wheel_rf","veh_wheel_rf"},{"wheel_lr","veh_wheel_lr"},{"wheel_rr","veh_wheel_rr"},{"exhaust","exhaust_1","exhaust_2"}}
@@ -106,7 +106,7 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes)
     if owner~=track then return "" end
     for _,r in active do
         local dt=t-r.time
-        if not r.visible or dt<-.10 or dt>.32 or t-r.last>.56 then continue end
+        if not r.car or not r.visible or dt<-.10 or dt>.32 or t-r.last>.56 then continue end
         local age=math.clamp(dt,-.08,.22)
         local x,y,z=r.at[1]+age*r.v[1],r.at[2]+age*r.v[2],r.at[3]+age*r.v[3]
         local u,b,deep=project(cam,{x,y,z},aspect)
@@ -133,7 +133,7 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes)
         local girth=if front then math.clamp(math.abs(front[1]),.62,1.02) else .83
         -- Approximate rounded body bounds from the projected wheelbase and track.
         -- Keep the higher-frequency mark centre, especially during a turn.
-        if box and front and rear then
+        if box then
             local length,side=half+.82,girth+.17
             local rise=math.sqrt(math.max(0,scale*scale-dy*dy-ry*ry))
             box.boxW=2*(length*math.abs(dx)+side*math.abs(rx))+.08*scale
@@ -159,13 +159,13 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes)
                 local mx,my=u*w,b*h
                 local reach=half*.89
                 ui.draw_line(mx-reach*dx,my-reach*dy,mx+reach*dx,my+reach*dy,body,body+.00002,body+.00004,alpha*.16,scale*girth*1.52)
-                local spread=.72+.51*r.hot
-                local radius=girth*.78*spread
-                ui.draw_line(cx-radius*rx,cy-radius*ry,cx+radius*rx,cy+radius*ry,tone,tone+.00002,tone+.00004,alpha*.31,width*spread*1.02)
+                local spread=.83+.32*r.hot
+                local radius=girth*.65*spread
+                ui.draw_line(cx-radius*rx,cy-radius*ry,cx+radius*rx,cy+radius*ry,tone,tone+.00002,tone+.00004,alpha*.21,width*spread*1.50)
                 local sign=if p[2]>=0 then 1 else -1
                 local bias=math.clamp(p[1]*.4,-.10,.10)
                 local sx,sy=cx+bias*rx,cy+bias*ry
-                ui.draw_line(sx-radius*.71*rx-.22*sign*dx,sy-radius*.71*ry-.22*sign*dy,sx+radius*.38*rx+.04*sign*dx,sy+radius*.38*ry+.04*sign*dy,tone,tone+.00002,tone+.00008,alpha*.38,width*spread*.64)
+                ui.draw_line(sx-radius*.36*rx-.36*sign*dx,sy-radius*.36*ry-.36*sign*dy,sx+radius*.23*rx+.20*sign*dx,sy+radius*.23*ry+.20*sign*dy,tone,tone+.00002,tone+.00008,alpha*.24,width*spread*.81)
             elseif i==6 then
                 -- Taper away from the outlet. Keep the plume short in moving traffic.
                 local tail=.16+.18*r.pipe/(1+.08*math.sqrt(r.v[1]^2+r.v[2]^2))
