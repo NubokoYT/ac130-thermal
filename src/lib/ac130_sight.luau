@@ -1,8 +1,13 @@
--- Beta 3.2. Only the thermal pedestrian overlay uses this state.
+-- Beta 3.3. Only the thermal pedestrian overlay uses this state.
 local S={}
-local owner, records, pending, tile, scanAt, cursor, stats
+local owner, records, pending, tile, scanAt, serial, stats
 local hit,point,normal,entity=buffer.create(16),buffer.create(16),buffer.create(16),buffer.create(16)
 local tiles={{0,0},{-1,1},{1,-1},{1,1},{-1,-1},{0,1},{0,-1},{1,0},{-1,0}}
+local function register(m,t)
+    serial+=1
+    m.thermalSlot=serial
+    records[m.h]={m=m,last=t,checked=-10,issued=t-0.20}
+end
 local function inside(cam,p,aspect,project)
     local x,y=project(cam,p,aspect)
     return x and x>0 and x<1 and y>0 and y<1
@@ -14,7 +19,7 @@ end
 function S.update(f,c,aspect,project,find,num,call,active,log)
     local t=c.t
     if owner~=f.track then
-        owner=f.track records={} pending={} tile=0 scanAt=0 cursor=0
+        owner=f.track records={} pending={} tile=0 scanAt=0 serial=0
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
     for i=#pending,1,-1 do
@@ -25,6 +30,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
         local r=q.r
         r.busy=false
         r.clear=false
+        if r.left and r.left>=q.t then continue end
         if ok and status==2 and t-q.t<0.35 then
             r.checked=q.t
             r.clear=buffer.readi32(hit,0)==0
@@ -36,7 +42,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
     for _,m in owner.marks do
         if m.person then
             live[m.h]=true
-            if not records[m.h] then records[m.h]={m=m,last=t,checked=-10} end
+            if not records[m.h] or records[m.h].m~=m then register(m,t) end
         end
     end
     for h in records do if not live[h] then records[h]=nil end end
@@ -62,7 +68,8 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
             if records[h] then records[h].last=t
             else
                 local m={h=h,person=true,seen=0,at={0,0,0},v={0,0,0},t=-1}
-                records[h]={m=m,last=t,checked=-10}
+                register(m,t)
+                records[h].position=item.scanPosition
                 table.insert(owner.marks,m)
             end
         end
@@ -70,29 +77,48 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
         for _,m in owner.marks do
             if not m.person then table.insert(keep,m) continue end
             local r=records[m.h]
-            local on=m.seen>0 and inside(c,m.at,aspect,project)
+            -- Rank new arrivals using the position already read during discovery.
+            local pos=if m.seen>0 then m.at else r.position
+            local on=pos and inside(c,pos,aspect,project)
             if on or t-r.last<1.6 then
-                r.rank=(if on then 3 else 0)+r.last
+                -- Stable ties keep the same people during overlapping tile scans.
+                r.rank=if on then (if S.visible(m,t) then 4 elseif m.seen>0 then 3 else 2) else math.clamp(1-(t-r.last)/1.6,0,1)
                 table.insert(people,r)
             else records[m.h]=nil end
         end
-        if #people>96 then table.sort(people,function(a,b) return a.rank>b.rank end) end
+        if #people>96 then table.sort(people,function(a,b) return if a.rank==b.rank then a.m.thermalSlot<b.m.thermalSlot else a.rank>b.rank end) end
         for i,r in people do
             if i<=96 then table.insert(keep,r.m) else records[r.m.h]=nil end
         end
         owner.marks=keep
     end
-    local count=#owner.marks
-    local starts=0
-    for i=1,count do
-        if starts>=6 or #pending>=12 then break end
-        cursor=cursor%count+1
-        local m=owner.marks[cursor]
-        if not m.person or m.seen==0 or not vise.native.handle_valid(m.h) then continue end
+    -- Schedule by elapsed time per person. Reordering marks or adding vehicles
+    -- must never reset the visibility refresh cycle.
+    local due={}
+    local inView=0
+    for _,m in owner.marks do
+        if not m.person or m.seen==0 then continue end
         local r=records[m.h]
-        if r.busy or t-r.checked<0.10 then continue end
+        if not inside(c,m.at,aspect,project) then r.clear=false r.left=t continue end
+        inView+=1
+        if not r.busy and t-r.issued>=0.10 then
+            -- Give existing highlights a small lead without starving new arrivals.
+            r.priority=r.issued-(if r.clear then 0.067 else 0)
+            table.insert(due,r)
+        end
+    end
+    table.sort(due,function(a,b)
+        return if a.priority==b.priority then a.m.thermalSlot<b.m.thermalSlot else a.priority<b.priority
+    end)
+    -- 96 / 8 = 12 updates for a full sweep. Keep the normal budget in light scenes.
+    local budget=if inView>72 then 8 else 6
+    local starts=0
+    for _,r in due do
+        if starts>=budget or #pending>=budget*2 then break end
+        local m=r.m
+        if not vise.native.handle_valid(m.h) then r.clear=false continue end
+        r.issued=t
         local p=m.at
-        if not inside(c,p,aspect,project) then r.clear=false continue end
         local a=c.at
         -- Ignore the queried NPC. Only a completed, unobstructed probe authorizes drawing.
         local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],p[1],p[2],p[3]+0.26,-1,m.h,7)
@@ -103,7 +129,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log)
         else r.clear=false stats.failed+=1 end
     end
     if t>=stats.next then
-        log(string.format("Thermal B3.2 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B3.3 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
@@ -114,6 +140,6 @@ function S.report(t)
         if S.visible(r.m,t) then clear+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B3.2  TRACK %d  CLEAR %d  BLOCK %d  ERR %d",found,clear,blocked,if stats then stats.failed else 0)
+    return string.format("B3.3  TRACK %d  CLEAR %d  BLOCK %d  OTHER %d  ERR %d",found,clear,blocked,found-clear-blocked,if stats then stats.failed else 0)
 end
 return S

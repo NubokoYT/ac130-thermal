@@ -1,12 +1,55 @@
 {
+  "lib/ac130_sight.luau": {
+    "sha256": "cc61e592af17d9e138a26f74ecb364bcda8a96e72803c57ace9873c88c2c6a3a"
+  },
+  "lib/ac130_hud.luau": {
+    "sha256": "d2f9c4037922f95275547959ab03b0c7ab4290803b4313f746316342a49e4d5f",
+    "base": "07ca30225a8d401eff15eae12eeabb43f3810d741cf27cd603a8921947462b14",
+    "edits": [
+      [
+        6,
+        7,
+        "export type Mark = { x: number, y: number, size: number, person: boolean, pose: any } -- middle, 0 to 1 of the picture; size: part of its height\n"
+      ],
+      [
+        105,
+        117,
+        "            local pts=m.pose\n            local function dot(x:number,y:number,r:number,a:number)\n                for j=-3,3 do\n                    local dx=r*math.sqrt(1-(j/3.5)^2)\n                    ui.draw_rect(x-dx,y+(j-0.5)*r/3.5,dx*2,math.max(1,r/3.5),hot,hot,hot,a)\n"
+      ],
+      [
+        119,
+        119,
+        "            if not pts or not pts[1] or not pts[2] or height<12 then\n                local r=math.clamp(height*0.13,1.6,6)\n                dot(cx,cy,r*1.65,0.12)\n                dot(cx,cy,r,0.83)\n                continue\n            end\n            local function link(i:number,j:number,width:number,alpha:number)\n                local a,b=pts[i],pts[j]\n                if not a or not b then return end\n                local ax,ay,bx,by=a[1]*w,a[2]*h,b[1]*w,b[2]*h\n                if (ax-bx)^2+(ay-by)^2>height^2*0.59 then return end\n                local d=math.max(1.1,width*height)\n                ui.draw_line(ax,ay,bx,by,hot,hot,hot,0.14,d+2)\n                ui.draw_line(ax,ay,bx,by,hot,hot,hot,alpha,d)\n            end\n            local head,hip=pts[1],pts[2]\n            pts[13]={(head[1]+hip[1]*0.42)/1.42,(head[2]+hip[2]*0.42)/1.42}\n            link(1,13,0.09,0.84)\n            link(13,2,0.19,0.92)\n            for _,i in {3,6} do\n                link(13,i,0.10,0.85)\n                link(i,i+1,0.075,0.85)\n                link(i+1,i+2,0.062,0.78)\n            end\n            for _,i in {9,11} do\n                link(2,i,0.094,0.84)\n                link(i,i+1,0.071,0.76)\n            end\n            dot(head[1]*w,head[2]*h,height*0.082,0.22)\n            dot(head[1]*w,head[2]*h,height*0.064,0.98)\n"
+      ]
+    ]
+  },
+  "lib/ac130_vision.luau": {
+    "sha256": "5b833f51f9cc203c878995927690a5437ee2ec415257eb167c272d5038a61ec6",
+    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
+    "edits": [
+      [
+        10,
+        11,
+        "    { id = \"black\", name = \"THERMAL BLK\", grey = true, negative = true, tint = { 0.53, 0.49 } },\n"
+      ]
+    ]
+  },
+  "lib/ac130_heat.luau": {
+    "sha256": "9a9dd4a03e7ad1f89767f93613438a1bfdf055434cdc4d4b97f1aeb4e5f90cca"
+  },
   "ac130_gunship.luau": {
-    "sha256": "36142e25eb97388b0ad5329b7ae066d5c39706168a6e60d24079e4f6c13d7474",
+    "sha256": "cc32a32ab851e361c157c2b1fd2dfe7516322d43eedc8b07890d829a57e2e914",
     "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
     "edits": [
       [
         8,
         8,
         "local Sight = require(\"ac130_sight\")\nlocal Heat = require(\"ac130_heat\")\n"
+      ],
+      [
+        450,
+        451,
+        "                    table.insert(into, { h = h, person = kind == PED, far = Orbit.distance(at, around), scanPosition = at })\n"
       ],
       [
         1285,
@@ -17,6 +60,11 @@
         1289,
         1290,
         "    f.scout = if vision <= 2 or f.scout == PED then VEHICLE else PED\n"
+      ],
+      [
+        1306,
+        1307,
+        "        local slot = if vision <= 2 and m.person then m.thermalSlot or i else i\n        local ours = m.seen < 2 or (slot + f.frames) % 2 == 0\n"
       ],
       [
         1310,
@@ -42,44 +90,6 @@
         1868,
         1868,
         "            if vision<=2 and boxes_on then\n                vise.ui.draw_text_px(w*0.33,h*0.105,Sight.report(t+late/1000),math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
-      ]
-    ]
-  },
-  "lib/ac130_sight.luau": {
-    "sha256": "f5813f6479946ece4796194a4105b63db1157e4d32e2c0b86b7405e7a7db6a42"
-  },
-  "lib/ac130_heat.luau": {
-    "sha256": "9a9dd4a03e7ad1f89767f93613438a1bfdf055434cdc4d4b97f1aeb4e5f90cca"
-  },
-  "lib/ac130_vision.luau": {
-    "sha256": "5b833f51f9cc203c878995927690a5437ee2ec415257eb167c272d5038a61ec6",
-    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
-    "edits": [
-      [
-        10,
-        11,
-        "    { id = \"black\", name = \"THERMAL BLK\", grey = true, negative = true, tint = { 0.53, 0.49 } },\n"
-      ]
-    ]
-  },
-  "lib/ac130_hud.luau": {
-    "sha256": "d2f9c4037922f95275547959ab03b0c7ab4290803b4313f746316342a49e4d5f",
-    "base": "07ca30225a8d401eff15eae12eeabb43f3810d741cf27cd603a8921947462b14",
-    "edits": [
-      [
-        6,
-        7,
-        "export type Mark = { x: number, y: number, size: number, person: boolean, pose: any } -- middle, 0 to 1 of the picture; size: part of its height\n"
-      ],
-      [
-        105,
-        117,
-        "            local pts=m.pose\n            local function dot(x:number,y:number,r:number,a:number)\n                for j=-3,3 do\n                    local dx=r*math.sqrt(1-(j/3.5)^2)\n                    ui.draw_rect(x-dx,y+(j-0.5)*r/3.5,dx*2,math.max(1,r/3.5),hot,hot,hot,a)\n"
-      ],
-      [
-        119,
-        119,
-        "            if not pts or not pts[1] or not pts[2] or height<12 then\n                local r=math.clamp(height*0.13,1.6,6)\n                dot(cx,cy,r*1.65,0.12)\n                dot(cx,cy,r,0.83)\n                continue\n            end\n            local function link(i:number,j:number,width:number,alpha:number)\n                local a,b=pts[i],pts[j]\n                if not a or not b then return end\n                local ax,ay,bx,by=a[1]*w,a[2]*h,b[1]*w,b[2]*h\n                if (ax-bx)^2+(ay-by)^2>height^2*0.59 then return end\n                local d=math.max(1.1,width*height)\n                ui.draw_line(ax,ay,bx,by,hot,hot,hot,0.14,d+2)\n                ui.draw_line(ax,ay,bx,by,hot,hot,hot,alpha,d)\n            end\n            local head,hip=pts[1],pts[2]\n            pts[13]={(head[1]+hip[1]*0.42)/1.42,(head[2]+hip[2]*0.42)/1.42}\n            link(1,13,0.09,0.84)\n            link(13,2,0.19,0.92)\n            for _,i in {3,6} do\n                link(13,i,0.10,0.85)\n                link(i,i+1,0.075,0.85)\n                link(i+1,i+2,0.062,0.78)\n            end\n            for _,i in {9,11} do\n                link(2,i,0.094,0.84)\n                link(i,i+1,0.071,0.76)\n            end\n            dot(head[1]*w,head[2]*h,height*0.082,0.22)\n            dot(head[1]*w,head[2]*h,height*0.064,0.98)\n"
       ]
     ]
   }
