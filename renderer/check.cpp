@@ -12,9 +12,10 @@ int main(){
  for(int i=0;i<360;i++){
   float r=i%2?.955f:.045f;
   float x=100+10*std::cos(float(i)),y=100+10*std::sin(float(i));
-  assert(thermal_line(dl,100,100,x,y,r,r+.00002f,r+.00004f,.66f,2));
+  assert(thermal_line(dl,100,100,x,y,r,r+.00002f,r+(i%3?.00008f:.00004f),.66f,2));
   auto v=dl->VtxBuffer.Data+4*i;
-  assert(v->uv.x==-129 && v[1].uv.x==-127);
+  const float center=i%3?-132.f:-128.f;
+  assert(v->uv.x==center-1 && v[1].uv.x==center+1);
   assert(std::abs(float((v->col>>8)&65535)/256.f-4.42f)<.003f);
   assert(std::abs(v->pos.x+v[2].pos.x-100-x)<.001f);
  }

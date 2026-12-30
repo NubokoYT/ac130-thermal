@@ -1,0 +1,16 @@
+Beta 5.2 for the existing Beta5-BuildFix folder
+Extract the patch into the same folder as build.cmd, replacing matching
+source and overlay files. Keep the folder in its original location for
+the cached build. Run build.cmd again. For a fresh build extract the
+full kit to a new folder. Do not mix the two kits.
+
+After Success, exit the game and back up your current DLL and scripts.
+Replace vise_core.dll in the working VISE 1.2.2 installation with
+build\result\vise_core.dll and merge overlay\scripts into the active
+scripts directory. Leave thermal.cso in the build folder.
+Enable thermal and boxes. Look for a soft bar that narrows toward
+the right beside B5.2. A square bar suggests the old core or an external
+HUD. To revert, restore your saved DLL and the included 5.1 scripts.
+
+This changes projected limb shading only. It does not apply a filter
+to the environment. Windows build and in-game performance are unverified.

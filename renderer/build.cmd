@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0" || exit /b 1
-echo Checking tools and building Beta 5. Progress goes to build.log. Please wait.
+echo Checking tools and building Beta 5.2. Progress goes to build.log. Please wait.
 call :compile > build.log 2>&1
 if errorlevel 1 goto failed
 echo Success. See build\result\vise_core.dll and overlay\scripts.
