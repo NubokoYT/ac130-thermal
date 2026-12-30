@@ -58,22 +58,6 @@ for i,v in {"THERMAL WHT","THERMAL BLK","TV GREY","COLOR"} do
  Hud.draw({draw_rect=noop,draw_rect_gradient=noop,draw_rect_outline=outline},{shift=0,noise={},vision=v,boxes=true},{{person=false,x=.5,y=.5,size=.1}},{},1800,1000,nil)
  if i<=2 then assert(height==nil) else assert(height==100 and width==125) end
 end return "boxes passed"`,'boxes',true)())
-const z=read("ac130_gunship.luau").split("-- Temporary Z5")[1].split("local function zoomIndex")[1].split("local function look")[0]
-console.log(await s.loadstring(`local Aim={ZOOM={1,2,3,4}}
-local function zoomIndex`+z+`
-for _,wrap in {true,false} do
- function Aim.zoom(a,d) a.zoom=if wrap then (a.zoom-1+d)%4+1 else math.clamp(a.zoom+d,1,4) end
- for _,dir in {1,-1} do
- local f={aim={zoom=1}}
- for i=1,15 do
- stepZoom(f,dir)
- assert(zoomIndex(f)==1+(i*dir)%5 and f.aim.zoom<=4)
- for _,base in {0,.35,.7} do
- local p=0
- for j=1,60 do p=testLens(f,1/60,base) assert(p>=base and p<1) end
- assert(math.abs((1-base)/(1-p)-(if zoomIndex(f)==5 then 1.6 else 1))<.001)
- end end end end
-return "zoom tests passed"`,'zoom',true)())
 const look=read("ac130_gunship.luau").split("local function look(f: Flight, dt: number)")[1].split("\nend\n")[0]
 console.log(await s.loadstring(`
 local SENS,sens,invert={1},1,false
@@ -82,21 +66,21 @@ local vise={input={pad_connected=function() return connected end}}
 local Aim={ZOOM={1,2,3,4},slow=function()return 1 end,follow=function()return delta,-delta,nil end,push=function(a,p,y) a.p+=p a.y+=y end}
 local function axis()return stick end
 local function vector()if camera then return {1,0,1} end end
-local function zoomIndex`+z+`
+
 local function look(f,dt)`+look+`
 end
 local function test(level,label,p)
-local f={aim={zoom=math.min(level,4),p=0,y=0},inspect=level==5,t=1,mouse={notes={}}}
+local f={aim={zoom=level,p=0,y=0},t=1,mouse={notes={}}}
 look(f,1/60)
 assert(f.inputLabel==label and math.abs(f.aim.p-p)<.00001)
 end
 for i=1,4 do test(i,"MOUSE",1) end
-stick=.04 test(5,"MOUSE",1.5)
-stick=1 test(5,"STICK",.025)
-connected=false test(5,"MOUSE",1.5)
-invert=true test(5,"MOUSE",-1.5)
-delta=0 test(5,nil,0)
-camera=false test(5,"NO CAM",0)
+stick=.04 test(4,"MOUSE",1)
+stick=1 test(4,"STICK",.025)
+connected=false test(4,"MOUSE",1)
+invert=true test(4,"MOUSE",-1)
+delta=0 test(4,nil,0)
+camera=false test(4,"NO CAM",0)
 return "mouse tests passed"`,'input',true)())
 console.log(await s.loadstring(src+`
 local track={}
@@ -190,3 +174,213 @@ assert(string.find(S.report(1),"BIKE 1/1"))
 records[1].clear=false
 assert(string.find(S.report(1),"BIKE 0/1"))
 return "bike diagnostics passed"`,'stats',true)())
+
+{
+const s=await LuauState.createAsync(),read=f=>fs.readFileSync(f,'utf8')
+for(let f of process.argv.slice(2))s.loadstring(read(f),f,true)
+const main=read('ac130_gunship.luau'),hud=read('lib/ac130_hud.luau')
+console.log(await s.loadstring(hud.slice(0,hud.lastIndexOf('return Hud'))+`
+local vision,grain,LEVELS=1,1,{{k=1}}
+local t,freed,draws=0,0,0
+local ui=setmetatable({canvas_create=function(w,h)return w end, canvas_update=function(id,b)assert(buffer.len(b)==id*id*4) return true end,canvas_destroy=function(id)freed+=1 end,canvas_draw=function(...) draws+=1 return true end},{__index=function() return function()return 1 end end})
+local vise={time={clock=function()return t end},ui=ui}
+local Sight={visible=function()return true end}
+`+main.slice(main.indexOf('local Sensor='),main.indexOf('local function grainy()'))+`
+local Aim={ZOOM={1,2,3,4},zoom=function(a,d)a.zoom=math.clamp(a.zoom+d,1,4)end}
+`+main.slice(main.indexOf('local function stepZoom'),main.indexOf('local function look('))+`
+local z={aim={zoom=1}}
+for _,expected in {2,3,4,1} do stepZoom(z,1) assert(z.aim.zoom==expected) end
+for _,expected in {4,3,2,1} do stepZoom(z,-1) assert(z.aim.zoom==expected) end
+local tone,alpha
+ui.draw_rect=function(x,y,w,h,r,g,b,a)
+ if w==1920 and h==1080 then tone,alpha=r,a end
+end
+local f={track={marks={}}}
+local v={pick=1,guns={{name="A",fill=0,short="1"}},zoom=4,zooms=4,vision="THERMAL WHT",height=300,heading=0,tilt=40,range=400,east=1,north=1,seconds=1,hour=1,minute=1,people=0,vehicles=0,noise={},shift=0,boxes=true}
+local pose={}
+for i=1,12 do pose[i]={.5+i*.001,.4+i*.003} end
+local marks={{person=true,pose=pose,x=.5,y=.4,size=.08,mask=4}}
+local function run()
+ v.sensor=Sensor.frame(f,v.hour,v.zoom)
+ Hud.draw(ui,v,marks,{},1920,1080)
+end
+Sensor.soft=false run() assert(draws==56)
+local old=v.sensor.gain
+v.hour=12 t=.1 vision=2 v.vision="THERMAL BLK" run() assert(draws==112 and v.sensor.gain>old and v.sensor.gain<old+.38)
+local gain=v.sensor.gain
+assert(v.sensor.refined and tone==0.625-0.033*gain and alpha==0.552+0.054*gain)
+Sensor.refined=false run()
+assert(tone==0.83-0.055*gain and alpha==0.50+0.105*gain)
+vision=1 v.vision="THERMAL WHT" run()
+local whiteTone,whiteAlpha=tone,alpha
+Sensor.refined=true run()
+assert(tone==whiteTone and alpha==whiteAlpha)
+Sensor.soft=true
+local before=draws
+run() assert(draws>before+56)
+vision=2 v.vision="THERMAL BLK" before=draws run() assert(draws>before+56)
+marks[1].mask=3 before=draws run() assert(draws==before+54)
+marks[1].mask=4
+local wrists=0
+pose[5]={.49,.407} pose[8]={.517,.427}
+ui.draw_line=function(x,y,u,v,r,g,b,a,d)
+ if r==g and g==b and math.abs(a-.34)<.0001 and d>2 then
+   if vision==1 then assert(r>.8 and r<.9) else assert(r>.1 and r<.2) end
+   wrists+=1
+ end
+end
+run() assert(wrists==2)
+vision=1 v.vision="THERMAL WHT" run() assert(wrists==4)
+pose[5]=pose[4] pose[8]=pose[7] run() assert(wrists==4)
+ui.draw_line=function()end
+vision=2 v.vision="THERMAL BLK"
+marks[1].slot=1
+run()
+local d=draws
+t+=.016 run()
+local still=draws-d
+d=draws
+for i=1,12 do pose[i]={pose[i][1]+.002,pose[i][2]} end
+t+=.016 run() assert(draws-d==still)
+assert(v.sensor.lens==1)
+v.zoom=1 t+=.016 run() assert(v.sensor.lens==0)
+marks[1].mask=0 run() 
+marks[1].mask=4 v.zoom=4
+local count=0
+ui.draw_rect_outline=function(x,y,w,h,r,g,b)
+ if r==0.25 and g==1 then count+=1 assert(w>0 and h>0 and h<86.4) end
+end
+for i=2,150 do marks[i]=table.clone(marks[1]) marks[i].slot=i end
+run() assert(count==150)
+vision=1 v.vision="THERMAL WHT" run() assert(count==300)
+ui.draw_rect_outline=function()end
+draws=112
+Sensor.enabled=false run() assert(not v.sensor and draws==112)
+Sensor.enabled=true vision=3 v.vision="TV GREY" run() assert(not v.sensor)
+Sensor.free() assert(freed==2)
+ui.canvas_create=function()return nil end
+vision=1 v.vision="THERMAL WHT" run() assert(v.sensor and not v.sensor.tile and draws==112)
+return "passed"
+`,'test',true)())
+
+}
+
+{
+const s=await LuauState.createAsync()
+console.log(await s.loadstring(fs.readFileSync('lib/ac130_vehicle.luau','utf8').split('return V\n')[0]+`
+owner={}
+local r={car=true,visible=true,time=1,last=1,at={0,0,0},v={0,0,0},fx=0,fy=1,hot=.85,tyre=0,pipe=.8,running=true,points={{0,1.3,.4},[6]={.5,-2,0}}}
+active={r}
+local function draw(white,glow)
+local dots={}
+local ui={draw_line=function()end,canvas_draw=function(id,x,y,w,h,c,g,b,a)
+ assert(id==32 and a>0 and a<=1 and w>0 and c>=0 and c<=1)
+ table.insert(dots,{x,y,c,a}) return true end}
+V.draw(owner,ui,{fov=5},1,1,function(cam,p)return .5+p[1]/40,.5-p[2]/20,450 end,1920,1080,white,nil,glow)
+return dots
+end
+local a,b=draw(true,32),draw(false,32)
+assert(#a==8 and #b==8)
+for i,d in a do assert(math.abs(d[3]+b[i][3]-1)<.0001) end
+r.v={0,20,0}
+assert(draw(true,32)[8][4]<a[8][4])
+r.running=false assert(#draw(true,32)==5)
+r.points[6]=nil assert(#draw(true,32)==4)
+r.visible=false assert(#draw(true,32)==0)
+r.visible=true assert(#draw(true,nil)==0)
+return 'vehicle checks passed'
+`,'cars',true)())
+
+}
+
+{
+const s=await LuauState.createAsync()
+console.log(await s.loadstring(`
+local vise={native={handle_valid=function()return true end}}
+local S=(function()
+${fs.readFileSync('lib/ac130_sight.luau','utf8')}
+end)()
+local Heat=(function()
+${fs.readFileSync('lib/ac130_heat.luau','utf8')}
+end)()
+local function project(c,p) return .5,.5 end
+for _,fps in {30,60} do
+local f={track={marks={{person=false}}},at={0,0,300},aim={range=400}}
+local c={at=f.at,pitch=-1,yaw=0,fov=10}
+local scan=0
+local function find(_,_,_,_,n,list)
+ assert(n==150)
+ for i=1,n do list[i]={h=i+scan%2*25,scanPosition={0,0,0}} end
+ scan+=1
+end
+local starts=0
+local function probe() starts+=1 return c.t end
+local function result(_,_,issued) return true,if (c.t-issued)*fps<2.5 then 1 else 2 end
+local function num(_,_,_,tag) return if tag==31086 then 1 else 2 end
+local function vec(_,_,_,idx) return {0,0,if idx==1 then .6 else 0} end
+for tick=1,240 do
+ c.t=tick/fps starts=0
+ S.update(f,c,1.78,project,find,probe,result,true,function()end)
+ assert(starts<=14 and #f.track.marks==151)
+ local due={}
+ for _,m in f.track.marks do
+ if m.person and (m.thermalSlot+tick)%2==0 and S.visible(m,c.t) then Heat.enqueue(due,m,c.t) end
+ end
+ Heat.refresh(due,c.t,num,vec)
+ if tick>30 then
+ assert(S.report(c.t):find("TRACK 150/150  CLEAR 150"))
+ for _,m in f.track.marks do
+ if m.person then assert(Heat.project(m,c.t-.060,m.at,c,1.78,project)) end
+ end
+ end
+end
+end
+return '150 active 30/60 ticks passed'
+`,'crowd',true)())
+
+}
+
+{
+const s=await LuauState.createAsync()
+console.log(await s.loadstring(`
+local vise={native={handle_valid=function()return true end}}
+local S=(function()
+${fs.readFileSync('lib/ac130_sight.luau','utf8')}
+end)()
+local Heat=(function()
+${fs.readFileSync('lib/ac130_heat.luau','utf8')}
+end)()
+local function project(c,p) return .5,.5 end
+local m={h=1,person=true,seen=3,at={0,0,0}}
+local f={track={marks={m}},at={0,0,300},aim={range=400}}
+local c={at=f.at,pitch=-1,yaw=0,fov=10}
+local function step(t,status,blocked,failStart)
+ c.t=t
+ S.update(f,c,1.78,project,function()end,function()return if failStart then 0 else 1 end,
+ function(_,_,_,hit) buffer.writei32(hit,0,if blocked then 1 else 0) return true,status end,true,function()end)
+ return S.visible(m,t)
+end
+assert(not step(0,2))
+assert(step(.02,2))
+assert(step(.11,2))
+assert(step(.13,0))
+assert(not step(.15,2,true))
+assert(not step(.25,2))
+assert(step(.27,2))
+assert(step(.36,2,false,true))
+for i=37,85 do step(i/100,0,false,true) end
+assert(not S.visible(m,.85))
+local function num(_,_,_,tag) return if tag==31086 then 1 else 2 end
+local function vec(_,_,_,idx) return {0,0,if idx==1 then .6 else 0} end
+local function miss()return nil end
+Heat.sample(m,m.at,0,num,miss)
+Heat.sample(m,m.at,.034,num,vec)
+assert(Heat.offset(m,.034,1))
+Heat.sample(m,m.at,.10,num,miss)
+Heat.sample(m,m.at,.134,num,vec)
+assert(Heat.project(m,.38,m.at,c,1.78,project))
+assert(not Heat.project(m,.42,m.at,c,1.78,project))
+return 'retry, block, expiry passed'
+`,'fault',true)())
+
+}

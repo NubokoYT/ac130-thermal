@@ -1,6 +1,6 @@
 {
   "lib/ac130_hud.luau": {
-    "sha256": "0a7d96d517d4ee3d63773de25920822422de595fdec81e46816cb930a0cf44d3",
+    "sha256": "56db45d969638e959ec4f1775aea27878ea6e613d492670ed27de28374ff69d1",
     "base": "07ca30225a8d401eff15eae12eeabb43f3810d741cf27cd603a8921947462b14",
     "edits": [
       [
@@ -9,14 +9,24 @@
         "export type Mark = { boxW: number?, boxH: number?, slot: number?, x: number, y: number, size: number, person: boolean, mask: number?, pose: any } -- middle, 0 to 1 of the picture; size: part of its height\n"
       ],
       [
+        9,
+        9,
+        "    sensor: {soft:boolean?,refined:boolean?,gain:number,glow:number?,tile:number?,grain:number,lens:number}?,\n"
+      ],
+      [
         61,
         62,
         "function Hud.draw(ui: any, v: View, marks: { Mark }, tracers: { { number } }, w: number, h: number, drawCars: ((boolean)->())?)\n"
       ],
       [
+        82,
+        83,
+        "    local fx=v.sensor\n    if fx then\n        -- Compress scene highlights before heat and instruments are composited.\n        local white=v.vision==\"THERMAL WHT\"\n        local tone=if white then 0.30-0.057*fx.gain else 0.83-0.055*fx.gain\n        local density=if white then 0.67+0.095*fx.gain else 0.50+0.105*fx.gain\n        if not white and fx.refined then\n            -- Reduce the gray floor and preserve more scene contrast in crowds.\n            tone=0.72-0.035*fx.gain\n            density=0.49+0.065*fx.gain\n        end\n        -- Compress the game layer before drawing heat, leaving the HUD crisp.\n        if white then\n            density=0.717+0.075*fx.gain\n            tone=0.278-0.038*fx.gain\n        elseif fx.refined then\n            density=0.552+0.054*fx.gain\n            tone=0.625-0.033*fx.gain\n        end\n        ui.draw_rect(0,0,w,h,tone,tone,tone,density)\n    elseif tint ~= nil then\n"
+      ],
+      [
         91,
         95,
-        "    local thermal = v.vision == \"THERMAL WHT\" or v.vision == \"THERMAL BLK\"\n    local sideLoss, endLoss = if thermal then 0.22 else 0.55, if thermal then 0.16 else 0.45\n    ui.draw_rect_gradient(0, 0, side, h, 0, 0, 0, sideLoss, 0, 0, 0, 0, 0)\n    ui.draw_rect_gradient(w - side, 0, side, h, 0, 0, 0, 0, 0, 0, 0, sideLoss, 0)\n    ui.draw_rect_gradient(0, 0, w, edge, 0, 0, 0, endLoss, 0, 0, 0, 0, 1)\n    ui.draw_rect_gradient(0, h - edge, w, edge, 0, 0, 0, 0, 0, 0, 0, endLoss, 1)\n"
+        "    local thermal = v.vision == \"THERMAL WHT\" or v.vision == \"THERMAL BLK\"\n    local sideLoss, endLoss = if thermal then 0.22 else 0.55, if thermal then 0.16 else 0.45\n    if fx then sideLoss,endLoss=0.14,0.105 end\n    ui.draw_rect_gradient(0, 0, side, h, 0, 0, 0, sideLoss, 0, 0, 0, 0, 0)\n    ui.draw_rect_gradient(w - side, 0, side, h, 0, 0, 0, 0, 0, 0, 0, sideLoss, 0)\n    ui.draw_rect_gradient(0, 0, w, edge, 0, 0, 0, endLoss, 0, 0, 0, 0, 1)\n    ui.draw_rect_gradient(0, h - edge, w, edge, 0, 0, 0, 0, 0, 0, 0, endLoss, 1)\n"
       ],
       [
         99,
@@ -31,17 +41,22 @@
       [
         108,
         117,
-        "            if height<12 then\n                dot(cx,cy,math.max(1.3,height*0.13),0.65,core)\n                continue\n            end\n            -- Fixed per track, so the clothing stays consistent during a pan.\n            local shade=if m.slot then (((m.slot*37)%101)-50)*0.00155 else 0\n            if not white then shade=-shade end\n            -- Small stable variation, independent of thermal polarity.\n            local build=if m.slot then 0.94+((m.slot*29)%61)*0.002 else 1\n            local fabric=core+shade\n            local cloth=sleeve+shade*0.85\n            local pants=thigh-shade*0.45\n            local forearm=exposed*.55+cloth*.45\n            local head,hip=pts[1],pts[2]\n            local left,right=pts[3],pts[6]\n            local chestX,chestY=head[1]*0.70+hip[1]*0.30,head[2]*0.70+hip[2]*0.30\n            local dx,dy=0,0\n            if left and right then\n                local sx,sy=(left[1]+right[1])*0.5,(left[2]+right[2])*0.5\n                if ((sx-chestX)*w)^2+((sy-chestY)*h)^2 < height^2*0.035 then\n                    chestX,chestY=sx,sy\n                end\n                -- Estimate hip separation from the projected shoulder axis.\n                dx,dy=(right[1]-left[1])*0.20,(right[2]-left[2])*0.20\n                local span=(dx*w)^2+(dy*h)^2\n                if span>height^2*0.0036 then\n                    local k=height*0.060/math.sqrt(span)\n                    dx,dy=dx*k,dy*k\n"
+        "            if height<12 then\n                dot(cx,cy,math.max(1.3,height*0.13),0.65,core)\n                continue\n            end\n            -- Fixed per track, so the clothing stays consistent during a pan.\n            local shade=if m.slot then (((m.slot*37)%101)-50)*0.00155 else 0\n            if not white then shade=-shade end\n            -- Small stable variation, independent of thermal polarity.\n            local build=if m.slot then 0.94+((m.slot*29)%61)*0.002 else 1\n            local fabric=core+shade\n            local cloth=sleeve+shade*0.85\n            local pants=thigh-shade*0.45\n            local forearm=exposed*.55+cloth*.45\n            local head,hip=pts[1],pts[2]\n            local left,right=pts[3],pts[6]\n            local chestX,chestY=head[1]*0.70+hip[1]*0.30,head[2]*0.70+hip[2]*0.30\n            local dx,dy=0,0\n            if left and right then\n                local sx,sy=(left[1]+right[1])*0.5,(left[2]+right[2])*0.5\n                if ((sx-chestX)*w)^2+((sy-chestY)*h)^2 < height^2*0.035 then\n                    chestX,chestY=sx,sy\n"
       ],
       [
-        119,
-        119,
-        "            pts[13]={chestX,chestY}\n            -- Share the incoming direction with the next segment. At a bend\n            -- tuck the corner inside the joint instead of stacking two flat caps.\n            local prevJoint,prevX,prevY=0,0,0\n            local function link(i:number,j:number,width:number,c:number,alpha:number,startPad:number,endPad:number,side:number?)\n                local a,b=pts[i],pts[j]\n                if not a or not b then return end\n                local ax,ay,bx,by=a[1]*w,a[2]*h,b[1]*w,b[2]*h\n                if i==2 then\n                    local sign=if j==9 then -1 else 1\n                    ax+=sign*dx*w\n                    ay+=sign*dy*h\n                elseif i==13 and j~=2 then\n                    -- Slope the shoulders from the base of the neck in pose space.\n                    ax+=(head[1]*w-ax)*0.14\n                    ay+=(head[2]*h-ay)*0.14\n                end\n                if side then\n                    ax+=side*dx*w*0.94\n                    ay+=side*dy*h*0.94\n                    bx+=side*dx*w*0.36\n                    by+=side*dy*h*0.36\n                end\n                -- Extend the flat ends along the bone so bent limbs meet.\n                -- Bound the direction for nearly end-on bones and collapse\n                -- subpixel segments to a small patch instead of dividing by zero.\n                local ux,uy=bx-ax,by-ay\n                local len2=ux*ux+uy*uy\n                if len2>height*height*0.59 then return end\n                local d=math.max(1.1,width*height)\n                if len2<0.0625 then\n                    local r=d*0.39\n                    ui.draw_line(ax-r,ay,ax+r,ay,c,c+0.00002,c+0.00004,alpha,2*r)\n                    return\n                end\n                local scale=d/math.sqrt(len2)\n                ux*=scale\n                uy*=scale\n                if i==9 or i==11 or i==4 or i==7 then\n                    if prevJoint==i then\n                        local bend=math.clamp(1-(prevX*ux+prevY*uy)/d,0,1)\n                        local tuck=math.min(d*0.24,0.12*len2*scale/d)*bend\n                        ax-=prevX*tuck\n                        ay-=prevY*tuck\n                        startPad*=1-0.48*bend\n                    end\n                elseif j==9 or j==11 or j==4 or j==7 then\n                    prevJoint,prevX,prevY=j,ux/d,uy/d\n                end\n                -- Bone direction runs from shoulder or hip toward extremities.\n                local blue=c+(if i>=2 and i<=12 then 0.00008 else 0.00004)\n                if i==9 or i==11 then\n                    -- Keep the ankle slim and shade the fuller calf above it.\n                    -- Limit the secondary stroke when the leg points at the lens.\n                    local gain=math.min(1,len2/(d*d*4))*math.clamp((height-20)/10,0,1)\n                    ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c+0.00002,blue,alpha,d)\n                    if gain>0.05 then\n                        ui.draw_line(ax-ux*0.20,ay-uy*0.20,ax+(bx-ax)*0.62,ay+(by-ay)*0.62,thigh,thigh+0.00002,thigh+0.00004,0.24*gain,d*1.43)\n                    end\n                    return\n                end\n                ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c+0.00002,blue,alpha,d)\n            end\n            for i=9,11,2 do\n                link(2,i,0.099*build,pants,0.74,0.32,0.32)\n                link(i,i+1,0.063,shin,0.75,0.36,0.10)\n            end\n            link(1,13,0.064,exposed,0.80,0,0.34)\n            -- Two overlapping oblique strokes follow the rib cage into the\n            -- pelvis. Projected shoulder separation shrinks in profile.\n            link(13,2,0.149*build,fabric,0.56,0.12,0.15,-1)\n            link(13,2,0.149*build,fabric,0.56,0.12,0.15,1)\n            for i=3,6,3 do\n                link(13,i,0.097*build,fabric,0.61,0.18,0.26)\n                link(i,i+1,0.081,cloth,0.73,0.30,0.29)\n                link(i+1,i+2,0.060,forearm,0.77,0.35,0.30)\n            end\n            -- Reuse one head stroke for a soft hip bridge across the thigh roots.\n            local hx,hy=hip[1]*w,hip[2]*h\n            local px,py=dx*w*0.96,dy*h*0.96\n            if px*px+py*py<0.01 then px,py=0.1,0 end\n            ui.draw_line(hx-px,hy-py,hx+px,hy+py,pants,pants+0.00002,pants+0.00004,0.51,height*0.119)\n            -- A soft outer edge and a warm oval follow the head-neck axis.\n            local x,y=head[1]*w,head[2]*h\n            local ux,uy=x-chestX*w,y-chestY*h\n            local len=math.sqrt(ux*ux+uy*uy)\n            if len<height*0.024 then ux,uy=0,-1 else ux,uy=ux/len,uy/len end\n            local r=math.max(0.92,height*0.054)\n            ux*=r\n            uy*=r\n            ui.draw_line(x-ux*0.77,y-uy*0.77,x+ux*0.90,y+uy*0.90,exposed,exposed+0.00002,exposed+0.00004,0.33,r*2.38)\n            ui.draw_line(x-ux*0.86,y-uy*0.86,x+ux*1.00,y+uy*1.00,face,face+0.00002,face+0.00004,0.86,r*1.63)\n"
+        118,
+        118,
+        "                -- Estimate hip separation from the projected shoulder axis.\n                dx,dy=(right[1]-left[1])*0.20,(right[2]-left[2])*0.20\n                local span=(dx*w)^2+(dy*h)^2\n                if span>height^2*0.0036 then\n                    local k=height*0.060/math.sqrt(span)\n                    dx,dy=dx*k,dy*k\n                end\n            end\n            if fx then\n                local hot=if white then 1 else 0\n                local spread=math.clamp(height*(0.47+0.09*fx.lens),8,h*0.075)\n                local opacity=0.135-0.036*fx.gain\n                if not white and fx.refined then\n                    spread*=0.85\n                    opacity*=0.80\n                end\n                local function halo(x:number,y:number,d:number)\n                    if fx.glow and ui.canvas_draw and ui.canvas_draw(fx.glow,x-d/2,y-d/2,d,d,hot,hot,hot,opacity) then return end\n                    ui.draw_line(x-0.5,y,x+0.5,y,hot,hot,hot,opacity*0.52,d*0.44)\n                end\n                halo(chestX*w,chestY*h,spread)\n                halo(head[1]*w,head[2]*h,spread*0.65)\n            end\n            -- Use the same radial falloff as the halo. No previous-frame positions.\n            local soft=fx and fx.soft and fx.glow and ui.canvas_draw and height>=18\n            local function oval(x:number,y:number,width:number,depth:number,c:number,a:number)\n                return ui.canvas_draw(fx.glow,x-width/2,y-depth/2,width,depth,c,c,c,a)\n            end\n            -- Keep a single heat scale in both polarities. A stable clothing\n            -- response prevents random temperature shifts between frames.\n            local direction=if white then 1 else -1\n            local skin=exposed*0.78+core*0.22\n            if soft then\n                fabric=core+shade*0.58-direction*0.034\n                cloth=sleeve+shade*0.52-direction*0.044\n                pants=thigh-shade*0.24-direction*0.026\n                forearm=cloth*0.44+exposed*0.56\n            end\n            -- Blend the shoulder line into the waist along the projected torso.\n            if soft then\n                local sx,sy=chestX*w,chestY*h\n                local tx,ty=hip[1]*w-sx,hip[2]*h-sy\n                local span=math.sqrt((dx*w)^2+(dy*h)^2)\n                local width=height*0.34*build+span*1.6\n                if tx*tx+ty*ty<height*height*0.36 then\n                    -- A broad low-opacity layer diffuses only the torso.\n                    oval(sx+tx*0.42,sy+ty*0.42,width*1.46,height*0.58,exposed,0.082)\n                    oval(sx+tx*0.16,sy+ty*0.16,width,height*0.36,fabric,0.42)\n                    oval(sx+tx*0.69,sy+ty*0.69,width*0.82,height*0.31,pants,0.34)\n                end\n            end\n            pts[13]={chestX,chestY}\n            -- Share the incoming direction with the next segment. At a bend\n            -- tuck the corner inside the joint instead of stacking two flat caps.\n            local prevJoint,prevX,prevY=0,0,0\n            local function link(i:number,j:number,width:number,c:number,alpha:number,startPad:number,endPad:number,side:number?)\n                local a,b=pts[i],pts[j]\n                if not a or not b then return end\n                local ax,ay,bx,by=a[1]*w,a[2]*h,b[1]*w,b[2]*h\n                if i==2 then\n                    local sign=if j==9 then -1 else 1\n                    ax+=sign*dx*w\n                    ay+=sign*dy*h\n                elseif i==13 and j~=2 then\n                    -- Slope the shoulders from the base of the neck in pose space.\n                    ax+=(head[1]*w-ax)*0.14\n                    ay+=(head[2]*h-ay)*0.14\n                end\n                if side then\n                    ax+=side*dx*w*0.94\n                    ay+=side*dy*h*0.94\n                    bx+=side*dx*w*0.36\n                    by+=side*dy*h*0.36\n                end\n                -- Extend the flat ends along the bone so bent limbs meet.\n                -- Bound the direction for nearly end-on bones and collapse\n                -- subpixel segments to a small patch instead of dividing by zero.\n                local ux,uy=bx-ax,by-ay\n                local len2=ux*ux+uy*uy\n                if len2>height*height*0.59 then return end\n                local d=math.max(1.1,width*height)\n                if len2<0.0625 then\n                    local r=d*0.39\n                    ui.draw_line(ax-r,ay,ax+r,ay,c,c+0.00002,c+0.00004,alpha,2*r)\n                    return\n                end\n                -- Round the outside of bends and shorten square caps only when\n                -- the radial texture was drawn. Keep the elbow and knee anchors.\n                if soft and j>=3 and len2>d*d*0.45 then\n                    local hand=j==5 or j==8\n                    local tip=j==5 or j==8 or j==10 or j==12\n                    local diameter=d*(if hand then 1.82 elseif tip then 1.95 else 2.30)\n                    local joint=if hand then skin elseif j==4 or j==7 then (cloth+forearm)*0.5 elseif j==9 or j==11 then (pants+shin)*0.5 else c\n                    if oval(bx,by,diameter,diameter,joint,if hand then 0.57 elseif tip then 0.59 else 0.55) then\n                        endPad=if hand then 0.07 elseif tip then -0.12 else 0.05\n                    end\n                end\n                local scale=d/math.sqrt(len2)\n                ux*=scale\n                uy*=scale\n                if i==9 or i==11 or i==4 or i==7 then\n                    if prevJoint==i then\n                        local bend=math.clamp(1-(prevX*ux+prevY*uy)/d,0,1)\n                        local tuck=math.min(d*0.24,0.12*len2*scale/d)*bend\n                        ax-=prevX*tuck\n                        ay-=prevY*tuck\n                        startPad*=1-0.48*bend\n                    end\n                elseif j==9 or j==11 or j==4 or j==7 then\n                    prevJoint,prevX,prevY=j,ux/d,uy/d\n                end\n                -- Bone direction runs from shoulder or hip toward extremities.\n                local blue=c+(if i>=2 and i<=12 then 0.00008 else 0.00004)\n                if soft and (i==4 or i==7 or i==9 or i==11) then\n                    startPad*=0.45\n                end\n                if fx and height>=18 then\n                    -- Thin optical fringe limited to valid, already-visible strokes.\n                    local pad=math.clamp(h/1080,0.65,2.6)*(0.88+0.42*fx.lens^2)\n                    ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c+0.00002,blue,alpha*0.145,d+pad*2)\n                    if soft then\n                        -- Fade the centre stroke into a narrower intermediate edge.\n                        ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c+0.00002,blue,alpha*0.23,d+pad*0.67)\n                        alpha*=0.88\n                    end\n                    alpha*=0.91\n                    d=math.max(1,d-pad*0.28)\n                end\n                -- Follow the last third of a visible forearm into the wrist.\n                -- A foreshortened arm already has enough overlapping heat.\n                if soft and (j==5 or j==8) and len2>d*d then\n                    local blend=math.clamp(len2/(d*d*6),0,1)\n                    ui.draw_line(bx-(bx-ax)*0.34,by-(by-ay)*0.34,bx,by,skin,skin,skin,0.34*blend,d*0.88)\n                end\n                if i==9 or i==11 then\n                    -- Keep the ankle slim and shade the fuller calf above it.\n                    -- Limit the secondary stroke when the leg points at the lens.\n                    local gain=math.min(1,len2/(d*d*4))*math.clamp((height-20)/10,0,1)\n                    ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c+0.00002,blue,alpha,d)\n                    if gain>0.05 then\n                        ui.draw_line(ax-ux*0.20,ay-uy*0.20,ax+(bx-ax)*0.62,ay+(by-ay)*0.62,thigh,thigh+0.00002,thigh+0.00004,0.24*gain,d*1.43)\n                    end\n                    return\n                end\n                ui.draw_line(ax-ux*startPad,ay-uy*startPad,bx+ux*endPad,by+uy*endPad,c,c+0.00002,blue,alpha,d)\n            end\n            for i=9,11,2 do\n                link(2,i,0.099*build,pants,0.74,0.32,0.32)\n                link(i,i+1,0.063,shin,0.75,0.36,0.10)\n            end\n            link(1,13,0.064,exposed,0.80,0,0.34)\n            -- Two overlapping oblique strokes follow the rib cage into the\n            -- pelvis. Projected shoulder separation shrinks in profile.\n            link(13,2,0.149*build,fabric,0.56,0.12,0.15,-1)\n            link(13,2,0.149*build,fabric,0.56,0.12,0.15,1)\n            for i=3,6,3 do\n                link(13,i,0.097*build,fabric,0.61,0.18,0.26)\n                link(i,i+1,0.081,cloth,0.73,0.30,0.29)\n                link(i+1,i+2,0.060,forearm,0.77,0.35,0.30)\n            end\n            if soft then\n                -- Blend the upper chest and neck across the two rib strokes.\n                local sx,sy=chestX*w,chestY*h\n                local tx,ty=hip[1]*w-sx,hip[2]*h-sy\n                if tx*tx+ty*ty<height*height*0.36 then\n                    oval(sx+tx*0.24,sy+ty*0.24,height*0.31*build,height*0.34,fabric*0.5+exposed*0.5,0.49)\n                    oval(sx,sy,height*0.20,height*0.22,exposed,0.34)\n                end\n            end\n            -- Reuse one head stroke for a soft hip bridge across the thigh roots.\n            local hx,hy=hip[1]*w,hip[2]*h\n            local px,py=dx*w*0.96,dy*h*0.96\n            if px*px+py*py<0.01 then px,py=0.1,0 end\n            ui.draw_line(hx-px,hy-py,hx+px,hy+py,pants,pants+0.00002,pants+0.00004,0.51,height*0.119)\n            -- A soft outer edge and a warm oval follow the head-neck axis.\n            local x,y=head[1]*w,head[2]*h\n            local ux,uy=x-chestX*w,y-chestY*h\n            local len=math.sqrt(ux*ux+uy*uy)\n            if len<height*0.024 then ux,uy=0,-1 else ux,uy=ux/len,uy/len end\n            local r=math.max(0.92,height*0.054)\n            if soft and oval(x,y,r*3.98,r*4.52,exposed,0.88) then\n                oval(x-ux*r*0.12,y-uy*r*0.12,r*2.78,r*3.22,face-direction*0.022,0.85)\n                continue\n            end\n            ux*=r\n            uy*=r\n            ui.draw_line(x-ux*0.77,y-uy*0.77,x+ux*0.90,y+uy*0.90,exposed,exposed+0.00002,exposed+0.00004,0.33,r*2.38)\n            ui.draw_line(x-ux*0.86,y-uy*0.86,x+ux*1.00,y+uy*1.00,face,face+0.00002,face+0.00004,0.86,r*1.63)\n        end\n    end\n    if fx and fx.tile and fx.grain>0 and ui.canvas_draw then\n        local tw,th=w/8,h/5\n        local ox,oy=tw*.5,th*.5\n        local noise=0.014*fx.grain\n        for row=0,5 do\n            for col=0,8 do\n                ui.canvas_draw(fx.tile,col*tw-ox,row*th-oy,tw,th,1,1,1,noise)\n"
       ],
       [
         123,
         125,
         "            if thermal and m.person and ((m.mask or 4)<3 or not m.pose or not m.pose[1] or not m.pose[2]) then continue end\n            -- Only cars accepted by the thermal pass have projected bounds.\n            if thermal and not m.person and (not m.boxW or not m.boxH) then continue end\n            local tall = m.boxH or m.size * h\n            local wide = if m.person then tall * 0.7 else (m.boxW or tall * 1.25)\n"
+      ],
+      [
+        126,
+        126,
+        "            if thermal and m.person and m.pose and fx and fx.soft then\n                -- Bound only drawn samples, including seated and leaning poses.\n                local l,r,top,bottom=w,0,h,0\n                for i=1,(if m.mask==3 then 2 else 12) do\n                    local pt=m.pose[i]\n                    if pt then\n                        local px,py=pt[1]*w,pt[2]*h\n                        l,r=math.min(l,px),math.max(r,px)\n                        top,bottom=math.min(top,py),math.max(bottom,py)\n                    end\n                end\n                if r-l<tall and bottom-top<tall and tall>=18 then\n                    local pad=math.max(4,tall*0.105)\n                    x,y,wide,tall=l-pad,top-pad,r-l+2*pad,bottom-top+2*pad\n                end\n            end\n"
       ],
       [
         149,
@@ -51,16 +66,16 @@
     ]
   },
   "lib/ac130_vehicle.luau": {
-    "sha256": "30a099d6410263d62a09dfddcfe3f0ff7ee6da8e742d2cdf9d7597801a3a3c8d"
+    "sha256": "0acddd57c5fcdcff5e9dedfcdc729331cd348b757a19f6aee26daaf81ea32c04"
   },
   "lib/ac130_heat.luau": {
-    "sha256": "f37924318a8ba87e2094dcec638c272ff69a0e377cfe4d7c46b1765cb05c9f1e"
+    "sha256": "7d3e082c38f532588b18c1c7c16e4d209209ba0c00636912361f18b450d026cd"
   },
   "lib/ac130_cabin.luau": {
     "sha256": "a3c00f5cb127a54729729f3894cfb37381c8e8d925553356b5caa42a7c133f14"
   },
   "lib/ac130_sight.luau": {
-    "sha256": "dc6657fa3ca0ead7d32990d3503c5d11cc7b241624c3ee7e56d23e5b2fccb828"
+    "sha256": "d70cd20519cfae38a4eec6f09b8c04a4cf50461ecffc984b96fe5c90b36e1bfb"
   },
   "lib/ac130_vision.luau": {
     "sha256": "c7ba031953c727e69ae85c7b04c207b3e76f65085a6876044eb9da1d70fcd41a",
@@ -84,7 +99,7 @@
     ]
   },
   "ac130_gunship.luau": {
-    "sha256": "93d2aa4a5a3b1cd27ce3a687b6166234f26fd90860bb426d72615f8ae2d33b49",
+    "sha256": "d6f8dd73d36dd5a505f3c16a1e5e33c44d2d7fbb09209690fef38c81d98f36a6",
     "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
     "edits": [
       [
@@ -95,7 +110,7 @@
       [
         46,
         46,
-        "    inspect: boolean?, closeMix: number?, inputLabel: string?, inputUntil: number?,\n"
+        "    inputLabel: string?, inputUntil: number?,\n"
       ],
       [
         104,
@@ -103,9 +118,14 @@
         "-- Preserve custom calibration and leave the previous build's setting intact.\nlocal priorDelay = saved(\"late\", 80)\nlocal late: number = math.clamp(saved(\"overlay_ms_46\", if priorDelay==80 then 30 else priorDelay), -40, 200) -- ms: how much older the picture on the screen is than the newest camera\n"
       ],
       [
+        207,
+        207,
+        "-- Camera effects only. Estimate exposure without reading the framebuffer.\nlocal Sensor={enabled=true, soft=true, refined=true, gain=0, last=-1, glow=nil :: number?, tile=nil :: number?, tried=false}\nfunction Sensor.free()\n    for _,id in {Sensor.glow,Sensor.tile} do\n        if id then pcall(vise.ui.canvas_destroy,id) end\n    end\n    Sensor.glow,Sensor.tile,Sensor.tried=nil,nil,false\n    Sensor.last,Sensor.gain=-1,0\n\nend\nfunction Sensor.texture(size:number,radial:boolean):number?\n    local b=buffer.create(size*size*4)\n    local seed=5191\n    for i=0,size*size-1 do\n        local rgba\n        if radial then\n            local x,y=((i%size)+0.5)/size-0.5,(math.floor(i/size)+0.5)/size-0.5\n            local a=math.max(0,1-4*(x*x+y*y))^3\n            rgba=0xffffff+math.floor(a*255)*16777216\n        else\n            seed=seed*16807%2147483647\n            rgba=0xff000000+(seed%256)*65793\n        end\n        buffer.writeu32(b,i*4,rgba)\n    end\n    local id=vise.ui.canvas_create(size,size)\n    if id then\n        local ok,done=pcall(vise.ui.canvas_update,id,b)\n        if ok and done then return id end\n        pcall(vise.ui.canvas_destroy,id)\n    end\n    return nil\nend\nfunction Sensor.frame(f:Flight, hour:number, zoom:number)\n    if not Sensor.enabled or vision>2 then Sensor.last=-1 return nil end\n    if not Sensor.tried then\n        Sensor.tried=true\n        if vise.ui.canvas_draw and vise.ui.canvas_create and vise.ui.canvas_update then\n            local ok,id=pcall(Sensor.texture,32,true)\n            if ok then Sensor.glow=id end\n            local good,tile=pcall(Sensor.texture,96,false)\n            if good then Sensor.tile=tile end\n        end\n    end\n    local t=vise.time.clock()\n    -- Keep exposure independent of visibility changes.\n    local day=math.clamp(math.min(hour-5,20-hour)/3,0,1)\n    day=day*day*(3-2*day)\n    local lens=math.clamp((zoom-1)/3,0,1)\n    local target=0.56*day+0.10+0.22*lens\n    local dt=math.clamp(t-Sensor.last,0,0.25)\n    local tau=if target>Sensor.gain then 0.32 else 0.92\n    if Sensor.last<0 or t-Sensor.last>0.6 then\n        Sensor.gain=target\n    elseif math.abs(target-Sensor.gain)>0.004 then\n        Sensor.gain+=(target-Sensor.gain)*(1-math.exp(-dt/tau))\n    end\n    Sensor.last=t\n    return {soft=Sensor.soft,refined=Sensor.refined,gain=Sensor.gain,glow=Sensor.glow,tile=Sensor.tile,grain=LEVELS[grain].k,lens=lens}\nend\n"
+      ],
+      [
         210,
         212,
-        "        hold(\"grain\", \"postfx_noise\", GRAIN * LEVELS[grain].k * (if vision<=2 then 0.8 else 1))\n        hold(\"grain\", \"postfx_noise_size\", if vision<=2 then 0.45 else 0.6)\n"
+        "        hold(\"grain\", \"postfx_noise\", GRAIN * LEVELS[grain].k * (if vision<=2 then (if Sensor.enabled then 0.56 else 0.8) else 1))\n        hold(\"grain\", \"postfx_noise_size\", if vision<=2 then (if Sensor.enabled then 0.34 else 0.45) else 0.6)\n"
       ],
       [
         233,
@@ -123,9 +143,14 @@
         "    elseif is(\"PED::IS_PED_IN_ANY_VEHICLE\", \"h,b,b,b->b\", me, false, false, false) then\n"
       ],
       [
+        606,
+        606,
+        "    Sensor.free()\n"
+      ],
+      [
         987,
         987,
-        "-- Temporary Z5. Keep the native aim state within its four valid indices.\nlocal function zoomIndex(f: Flight): number\n    return if f.inspect and f.aim.zoom==#Aim.ZOOM then #Aim.ZOOM+1 else f.aim.zoom\nend\nlocal function stepZoom(f: Flight, direction: number)\n    local n=#Aim.ZOOM\n    local current=zoomIndex(f)\n    local nextIndex=(current-1+direction)%(n+1)+1\n    f.inspect=nextIndex==n+1\n    local target=math.min(nextIndex,n)\n    if target~=f.aim.zoom then\n        Aim.zoom(f.aim,direction)\n        if f.aim.zoom~=target then f.aim.zoom=target end\n    end\nend\nlocal function testLens(f: Flight, dt: number, near: number): number\n    if f.aim.zoom~=#Aim.ZOOM then f.inspect=false end\n    local goal=if f.inspect then 0.375 else 0\n    local mix=f.closeMix or 0\n    mix+=(goal-mix)*(1-math.exp(-dt*19))\n    if math.abs(goal-mix)<.0001 then mix=goal end\n    f.closeMix=mix\n    -- Use the stock zoom's clearance limit and the same eye for rendering and marks.\n    return near+(1-near)*mix\nend\n\n"
+        "-- Cycle the four native steps in either direction.\nlocal function stepZoom(f: Flight, direction: number)\n    local target=(f.aim.zoom-1+direction)%#Aim.ZOOM+1\n    Aim.zoom(f.aim,direction)\n    f.aim.zoom=target\nend\n\n"
       ],
       [
         991,
@@ -139,18 +164,13 @@
       ],
       [
         999,
-        1000,
-        "        local gain = if zoomIndex(f)>#Aim.ZOOM then 1.5 else 1\n        if pitch~=0 or yaw~=0 then\n            f.inputLabel, f.inputUntil = \"MOUSE\", f.t+.20\n        end\n        Aim.push(f.aim, pitch * up * gain, yaw * slow * gain)\n"
+        999,
+        "        if pitch~=0 or yaw~=0 then\n            f.inputLabel, f.inputUntil = \"MOUSE\", f.t+.20\n        end\n"
       ],
       [
         1035,
         1036,
         "        vise.storage.set(\"overlay_ms_46\", late)\n"
-      ],
-      [
-        1038,
-        1039,
-        "    local zoom = zoomIndex(f)\n"
       ],
       [
         1040,
@@ -163,9 +183,9 @@
         "        stepZoom(f, if lb then -1 else 1)\n"
       ],
       [
-        1045,
-        1046,
-        "    if zoomIndex(f) ~= zoom then\n"
+        1049,
+        1050,
+        "    if vision<=2 and Sensor.enabled and vise.input.just_pressed(\"K\") then\n        Sensor.soft=not Sensor.soft\n        say(if Sensor.soft then \"Soft silhouettes 7.8\" else \"Original silhouettes 7.1\")\n    elseif vision==2 and Sensor.enabled and vise.input.just_pressed(\"J\") then\n        Sensor.refined=not Sensor.refined\n        say(if Sensor.refined then \"Black-hot 7.1\" else \"Black-hot 7.0\")\n    elseif vision<=2 and vise.input.just_pressed(\"N\") then\n        Sensor.enabled=not Sensor.enabled\n        Sensor.last=-1\n        grainy()\n        say(if Sensor.enabled then \"B7.8 Sensor ON\" else \"B7.8 Classic 5.9.1\")\n    elseif vise.input.just_pressed(\"T\") then -- not V: Vodka opens the game's menu with it\n"
       ],
       [
         1285,
@@ -198,9 +218,19 @@
         "            if m.person and vision <= 2 and f.aim.zoom >= 2 and Sight.visible(m,camera.t) then\n                Heat.enqueue(due,m,camera.t)\n            end\n"
       ],
       [
+        1312,
+        1313,
+        "        -- One missed position read can otherwise force a fresh nine-tile scan.\n        local retryPosition=false\n        if ours and m.person and vision<=2 then\n            retryPosition=at==nil and m.seen>=2 and not m.positionMiss\n                and vise.native.handle_valid(m.h) and dead(m.h)==false\n            m.positionMiss=retryPosition\n        end\n        if at ~= nil or not ours or retryPosition then\n"
+      ],
+      [
         1335,
         1335,
         "    Heat.refresh(due,camera.t,number,vector)\n"
+      ],
+      [
+        1341,
+        1342,
+        "        { \"RMB\", \"LT\", \"ZOOM\" }, { \"SHIFT+RMB\", \"LB+LT\", \"ZOOM BACK\" }, { \"T\", \"X\", \"CAMERA\" }, { \"N\", \"\", \"SENSOR / CLASSIC\" }, { \"J\", \"\", \"BLK 7.1 / 7.0\" }, { \"K\", \"\", \"SOFT / ORIGINAL\" }, { \"4\", \"LB+Y\", \"BOXES\" },\n"
       ],
       [
         1344,
@@ -208,14 +238,24 @@
         "        { \"PGUP PGDN\", \"\", \"OVERLAY SYNC\" }, { KEYS[key], \"LB+DOWN\", \"LEAVE\" }, { \"5\", \"LB+UP\", \"HIDE THIS LIST\" },\n"
       ],
       [
-        1394,
-        1395,
-        "        pick = f.guns.pick, guns = guns, zoom = zoomIndex(f), zooms = #Aim.ZOOM+1, fov = f.aim.fov, vision = mode.name, tint = mode.tint,\n"
+        1389,
+        1389,
+        "    local hour=number(\"CLOCK::GET_CLOCK_HOURS\", \"->i32\") or 0\n    local minute=number(\"CLOCK::GET_CLOCK_MINUTES\", \"->i32\") or 0\n"
+      ],
+      [
+        1390,
+        1390,
+        "        sensor=Sensor.frame(f,hour+minute/60,f.aim.zoom),\n"
+      ],
+      [
+        1397,
+        1398,
+        "        hour = hour, minute = minute,\n"
       ],
       [
         1440,
         1440,
-        "    near = testLens(f, dt, near)\n    -- Remember the near-limit correction so the next clear frame cannot\n    -- immediately jump the eye forward again during a rooftop pan.\n    if near>0 and not d.lock and not exact and not f.nav.move then\n        f.reach=math.min(f.reach,f.aim.range)\n    end\n"
+        "    -- Remember the near-limit correction so the next clear frame cannot\n    -- immediately jump the eye forward again during a rooftop pan.\n    if near>0 and not d.lock and not exact and not f.nav.move then\n        f.reach=math.min(f.reach,f.aim.range)\n    end\n"
       ],
       [
         1484,
@@ -226,6 +266,11 @@
         1485,
         1485,
         "        if vision<=2 then VehicleHeat.tick(f.track,pose.t,modelOf,at_of,call,number,vector) end\n"
+      ],
+      [
+        1843,
+        1843,
+        "\n"
       ],
       [
         1844,
@@ -250,7 +295,7 @@
       [
         1867,
         1868,
-        "            local vehicleInfo=\"\"\n            Hud.draw(vise.ui, v, marks, tracers, w, h, function(white)\n                if camera and vision<=2 then\n                    vehicleInfo=VehicleHeat.draw(f.track,vise.ui,camera,t,aspect,Marks.project,w,h,white,carBoxes)\n                end\n            end)\n            if vision<=2 and boxes_on then\n                -- Shader probe. Rounded ends with a narrower right tip indicate the in-process thermal path.\n                vise.ui.draw_line(w*0.25-49,h*0.035,w*0.25-14,h*0.035,0.91,0.91002,0.91008,0.96,16)\n                vise.ui.draw_text_px(w*0.25,h*0.028,Sight.report(t+late/1000) .. \"  SYNC \" .. tostring(late) .. \"ms\" .. vehicleInfo .. \"  IN \" .. (if f.t < (f.inputUntil or 0) then (f.inputLabel or \"IDLE\") else \"IDLE\"),math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
+        "            local vehicleInfo=\"\"\n            Hud.draw(vise.ui, v, marks, tracers, w, h, function(white)\n                if camera and vision<=2 then\n                    vehicleInfo=VehicleHeat.draw(f.track,vise.ui,camera,t,aspect,Marks.project,w,h,white,carBoxes,v.sensor and v.sensor.soft and v.sensor.glow)\n                end\n            end)\n            if vision<=2 and boxes_on then\n                -- Shader probe. Rounded ends with a narrower right tip indicate the in-process thermal path.\n                vise.ui.draw_line(w*0.25-49,h*0.035,w*0.25-14,h*0.035,0.91,0.91002,0.91008,0.96,16)\n                vise.ui.draw_text_px(w*0.25,h*0.028,(string.gsub(Sight.report(t+late/1000),\"^%S+\",if not v.sensor then \"B7.8 CLASSIC\" elseif vision==2 and not Sensor.refined then \"B7.8 BLK OLD\" else \"B7.8 SENSOR\")) .. \"  SYNC \" .. tostring(late) .. \"ms\" .. vehicleInfo .. \"  IN \" .. (if f.t < (f.inputUntil or 0) then (f.inputLabel or \"IDLE\") else \"IDLE\"),math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
       ]
     ]
   }
