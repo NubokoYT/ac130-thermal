@@ -1,7 +1,7 @@
--- B5.4. Cosmetic vehicle heat only. Keep separate from contact selection.
+-- B5.5. Cosmetic vehicle heat only. Keep separate from contact selection.
 local V={}
 local owner,records,active=nil,{},{}
-local parts={{"engine","engineblock"},{"wheel_lf","veh_wheel_lf"},{"wheel_rf","veh_wheel_rf"},{"wheel_lr","veh_wheel_lr"},{"wheel_rr","veh_wheel_rr"}}
+local parts={{"engine","engineblock"},{"wheel_lf","veh_wheel_lf"},{"wheel_rf","veh_wheel_rf"},{"wheel_lr","veh_wheel_lr"},{"wheel_rr","veh_wheel_rr"},{"exhaust","exhaust_1","exhaust_2"}}
 local offsets={{0,1.24,.46},{-.86,1.34,-.18},{.86,1.34,-.18},{-.86,-1.34,-.18},{.86,-1.34,-.18}}
 function V.scan(track,list,t)
     if owner~=track then owner=track records={} end
@@ -40,6 +40,12 @@ local function locate(r,i,at,fx,fy,num,vec)
     if i==1 then
         if math.abs(side)>.7 or math.abs(along)<.32 then return end
         z=math.clamp(z+.22,.28,.85)
+    elseif i==6 then
+        -- Skip uncertain outlets rather than guessing behind every vehicle.
+        if along>-.95 or math.abs(side)>1.25 or z>.35 or z<-.95 then
+            r.idx[i]=-1
+            return
+        end
     elseif math.abs(side)<.4 or math.abs(side)>1.5 or math.abs(along)<.54 then return end
     r.points[i]={side,along,z}
 end
@@ -59,7 +65,7 @@ function V.tick(track,t,modelOf,atOf,call,num,vec)
     if r.model~=model then
         local ok,car=call("VEHICLE::IS_THIS_MODEL_A_CAR","u64->b",model)
         if not ok then return end
-        r.model=model r.car=car==true
+        r.pipe=nil r.model=model r.car=car==true
         r.idx={} r.points={} r.nextPart=1 dt=100
         if not r.car then return end
     end
@@ -78,22 +84,26 @@ function V.tick(track,t,modelOf,atOf,call,num,vec)
     local load=math.clamp(speed/21,0,1)
     local hot=if ok and running then .68+.32*load elseif not ok and speed>2 then .6 else 0
     local rolling=math.sqrt(load)
-    if dt>8 then r.hot=hot r.tyre=rolling else
-        r.hot+=(hot-r.hot)*(1-math.exp(-dt/(if hot>r.hot then 1.4 else 6)))
-        r.tyre+=(rolling-r.tyre)*(1-math.exp(-dt/(if rolling>r.tyre then 1 else 4)))
+    -- Seed newly seen traffic partly warm. Use elapsed seconds for all fades.
+    if dt>8 or r.pipe==nil then
+        r.hot=hot*.65 r.tyre=rolling r.pipe=hot*.75
+    else
+        r.hot+=(hot-r.hot)*(1-math.exp(-dt/(if hot>r.hot then 3.5 else 10)))
+        r.tyre+=(rolling-r.tyre)*(1-math.exp(-dt/(if rolling>r.tyre then 1 else 11)))
+        r.pipe+=(hot-r.pipe)*(1-math.exp(-dt/(if hot>r.pipe then .8 else 3)))
     end
     r.at=at r.v=v r.fx=fx r.fy=fy r.visible=true
     -- One component lookup per tick at most. Freeze verified offsets in car space.
-    for _=1,5 do
+    for _=1,#parts do
         local i=r.nextPart
-        r.nextPart=i%5+1
+        r.nextPart=i%#parts+1
         if not r.points[i] and r.idx[i]~=-1 then locate(r,i,at,fx,fy,num,vec) break end
     end
 end
 -- Cross-car strips: longitudinal offset, half span and opacity.
 local hood={{-.19,.40,.31},{0,.48,.48},{.19,.36,.26}}
 function V.draw(track,ui,cam,t,aspect,project,w,h,white)
-    local engines,wheels,known,estimated=0,0,0,0
+    local engines,wheels,known,estimated,outlets=0,0,0,0,0
     if owner~=track then return "" end
     for _,r in active do
         local dt=t-r.time
@@ -107,7 +117,7 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white)
         local fx,fy=r.fx,r.fy
         local fade=math.clamp((.32-dt)/.1,0,1)
         for i=2,5 do if r.points[i] then known+=1 end end
-        if fade<=0 or math.max(r.hot,r.tyre)<.04 then continue end
+        if fade<=0 or math.max(r.hot,r.tyre,r.pipe)<.04 then continue end
         -- Reproject both car axes every frame, sharing them across all components.
         local ax,ay=project(cam,{x+fx,y+fy,z},aspect)
         local bx,by=project(cam,{x+fy,y-fx,z},aspect)
@@ -117,29 +127,33 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white)
         local span=math.sqrt(rx*rx+ry*ry)
         local normal=math.abs(dx*ry-dy*rx)/math.max(span,.001)
         local width=math.clamp(.40*normal,.21*scale,.42*scale)
-        for i=1,5 do
+        for i=1,#parts do
             local motor=i==1
-            local strength=if motor then r.hot else r.tyre
+            local strength=if motor then r.hot elseif i==6 then r.pipe else r.tyre
             if strength<.04 or (not motor and scale<5) then continue end
             local p=r.points[i] or offsets[i]
+            if not p then continue end
             local a,c=project(cam,{x+p[1]*fy+p[2]*fx,y-p[1]*fx+p[2]*fy,z+p[3]},aspect)
             if not a or a<0 or a>1 or c<0 or c>1 then continue end
             local cx,cy=a*w,c*h
-            local tone=if motor then .74 else .64
+            local tone=if motor then .74 elseif i==6 then .80 else .64
             if not white then tone=1-tone end
             local alpha=strength*fade
-            if not r.points[i] then estimated+=1 alpha*=.74 elseif motor then engines+=1 else wheels+=1 end
+            if not r.points[i] then estimated+=1 alpha*=.74 elseif motor then engines+=1 elseif i==6 then outlets+=1 else wheels+=1 end
             if motor then
+                local spread=.78+.52*r.hot
                 for _,band in hood do
-                    local sx,sy=cx+band[1]*dx,cy+band[1]*dy
-                    local lx,ly=band[2]*rx,band[2]*ry
-                    ui.draw_line(sx-lx,sy-ly,sx+lx,sy+ly,tone,tone+.00002,tone+.00004,alpha*band[3],width)
+                    local sx,sy=cx+band[1]*spread*dx,cy+band[1]*spread*dy
+                    local lx,ly=band[2]*spread*rx,band[2]*spread*ry
+                    ui.draw_line(sx-lx,sy-ly,sx+lx,sy+ly,tone,tone+.00002,tone+.00004,alpha*band[3],width*spread)
                 end
+            elseif i==6 then
+                ui.draw_line(cx-.15*dx,cy-.15*dy,cx+.05*dx,cy+.05*dy,tone,tone+.00002,tone+.00004,alpha*.54,scale*.19)
             else
                 ui.draw_line(cx-.19*dx,cy-.19*dy,cx+.19*dx,cy+.19*dy,tone,tone+.00002,tone+.00004,alpha*.46,scale*.23)
             end
         end
     end
-    return string.format("  ENG %d WHL %d/%d EST %d",engines,wheels,known,estimated)
+    return string.format("  ENG %d WHL %d/%d EST %d EXH %d",engines,wheels,known,estimated,outlets)
 end
 return V
