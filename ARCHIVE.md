@@ -33,3 +33,4 @@ Git tag | Local archive | SHA-256 | Script tree files
 `beta-5.5-scripts` | AC130-Beta5.5-Scripts.zip | `316e50615b9bdf2e524b546c6633ad7cd7509b5a01d023b523e318e804f2ca2e` | 7
 `beta-5.6-scripts` | AC130-Beta5.6-Scripts.zip | `b780915ba1aed349634e6f7400bb5fdf7d4bb17b431215da01868563b644277f` | 7
 `beta-5.6-z5` | AC130-Beta5.6-Z5-Test.zip | `ac95010a915f92952cb508d98001ac96ad44de68b6dda597d1c2c306d7658044` | 7
+`beta-5.6-z5m` | AC130-Beta5.6-Z5M-Test.zip | `4545dbffd65f9298855694b2bc98887ea42e63b48e14e6125a46ff004b7adc62` | 7
