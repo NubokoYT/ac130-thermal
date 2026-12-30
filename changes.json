@@ -1,4 +1,188 @@
 {
+  "ac130_gunship.luau": {
+    "sha256": "ee30349ed72148c7acb6be864d3569843a60f420000da60d8e0a0fd82f157d7b",
+    "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
+    "edits": [
+      [
+        8,
+        8,
+        "local Cabin = require(\"ac130_cabin\")\nlocal Sight = require(\"ac130_sight\")\nlocal VehicleHeat = require(\"ac130_vehicle\")\nlocal Heat = require(\"ac130_heat\")\n"
+      ],
+      [
+        46,
+        46,
+        "    inspect: boolean?, closeMix: number?,\n"
+      ],
+      [
+        104,
+        105,
+        "-- Preserve custom calibration and leave the previous build's setting intact.\nlocal priorDelay = saved(\"late\", 80)\nlocal late: number = math.clamp(saved(\"overlay_ms_46\", if priorDelay==80 then 30 else priorDelay), -40, 200) -- ms: how much older the picture on the screen is than the newest camera\n"
+      ],
+      [
+        210,
+        212,
+        "        hold(\"grain\", \"postfx_noise\", GRAIN * LEVELS[grain].k * (if vision<=2 then 0.8 else 1))\n        hold(\"grain\", \"postfx_noise_size\", if vision<=2 then 0.45 else 0.6)\n"
+      ],
+      [
+        233,
+        233,
+        "        grainy()\n"
+      ],
+      [
+        450,
+        451,
+        "                    table.insert(into, { h = h, person = kind == PED, far = Orbit.distance(at, around), scanPosition = at })\n"
+      ],
+      [
+        531,
+        532,
+        "    elseif is(\"PED::IS_PED_IN_ANY_VEHICLE\", \"h,b,b,b->b\", me, false, false, false) then\n"
+      ],
+      [
+        987,
+        987,
+        "-- Temporary Z5. Keep the native aim state within its four valid indices.\nlocal function zoomIndex(f: Flight): number\n    return if f.inspect and f.aim.zoom==#Aim.ZOOM then #Aim.ZOOM+1 else f.aim.zoom\nend\nlocal function stepZoom(f: Flight, direction: number)\n    local n=#Aim.ZOOM\n    local current=zoomIndex(f)\n    local nextIndex=(current-1+direction)%(n+1)+1\n    f.inspect=nextIndex==n+1\n    local target=math.min(nextIndex,n)\n    if target~=f.aim.zoom then\n        Aim.zoom(f.aim,direction)\n        if f.aim.zoom~=target then f.aim.zoom=target end\n    end\nend\nlocal function testLens(f: Flight, dt: number, near: number): number\n    if f.aim.zoom~=#Aim.ZOOM then f.inspect=false end\n    local goal=if f.inspect then 0.375 else 0\n    local mix=f.closeMix or 0\n    mix+=(goal-mix)*(1-math.exp(-dt*19))\n    if math.abs(goal-mix)<.0001 then mix=goal end\n    f.closeMix=mix\n    -- Use the stock zoom's clearance limit and the same eye for rendering and marks.\n    return near+(1-near)*mix\nend\n\n"
+      ],
+      [
+        1035,
+        1036,
+        "        vise.storage.set(\"overlay_ms_46\", late)\n"
+      ],
+      [
+        1038,
+        1039,
+        "    local zoom = zoomIndex(f)\n"
+      ],
+      [
+        1040,
+        1041,
+        "        stepZoom(f, if vise.input.is_down(\"SHIFT\") then -1 else 1)\n"
+      ],
+      [
+        1043,
+        1044,
+        "        stepZoom(f, if lb then -1 else 1)\n"
+      ],
+      [
+        1045,
+        1046,
+        "    if zoomIndex(f) ~= zoom then\n"
+      ],
+      [
+        1285,
+        1286,
+        "    if (not boxes_on and vision>2) or f.scout_t > 0 then\n"
+      ],
+      [
+        1289,
+        1290,
+        "    f.scout = if vision <= 2 or f.scout == PED then VEHICLE else PED\n"
+      ],
+      [
+        1293,
+        1293,
+        "    if vision<=2 then VehicleHeat.scan(f.track,list,vise.time.clock()) end\n    if not boxes_on then return end\n"
+      ],
+      [
+        1303,
+        1303,
+        "    local due = {}\n"
+      ],
+      [
+        1306,
+        1308,
+        "        local slot = if vision <= 2 and m.person then m.thermalSlot or i else i\n        local ours = m.seen < 2 or (slot + f.frames) % 2 == 0\n        local scanned = ours and m.person and vision<=2 and m.scanAt==camera.t and m.scanPosition\n        local at = if scanned then scanned elseif ours and vise.native.handle_valid(m.h) and dead(m.h) == false then at_of(m.h) else nil\n"
+      ],
+      [
+        1310,
+        1310,
+        "            if m.person and vision <= 2 and f.aim.zoom >= 2 and Sight.visible(m,camera.t) then\n                Heat.enqueue(due,m,camera.t)\n            end\n"
+      ],
+      [
+        1335,
+        1335,
+        "    Heat.refresh(due,camera.t,number,vector)\n"
+      ],
+      [
+        1344,
+        1345,
+        "        { \"PGUP PGDN\", \"\", \"OVERLAY SYNC\" }, { KEYS[key], \"LB+DOWN\", \"LEAVE\" }, { \"5\", \"LB+UP\", \"HIDE THIS LIST\" },\n"
+      ],
+      [
+        1394,
+        1395,
+        "        pick = f.guns.pick, guns = guns, zoom = zoomIndex(f), zooms = #Aim.ZOOM+1, fov = f.aim.fov, vision = mode.name, tint = mode.tint,\n"
+      ],
+      [
+        1440,
+        1440,
+        "    near = testLens(f, dt, near)\n    -- Remember the near-limit correction so the next clear frame cannot\n    -- immediately jump the eye forward again during a rooftop pan.\n    if near>0 and not d.lock and not exact and not f.nav.move then\n        f.reach=math.min(f.reach,f.aim.range)\n    end\n"
+      ],
+      [
+        1484,
+        1484,
+        "        Sight.update(f,pose,aspect,Marks.project,find,number,call,vision<=2,put,if f.aim.zoom>=2 then Heat.offset else nil,Cabin.closed)\n"
+      ],
+      [
+        1485,
+        1485,
+        "        if vision<=2 then VehicleHeat.tick(f.track,pose.t,modelOf,at_of,call,number,vector) end\n"
+      ],
+      [
+        1846,
+        1846,
+        "                local lens = Heat.lens(camera,aspect)\n"
+      ],
+      [
+        1847,
+        1849,
+        "                    if m.seen > 0 and (not m.person or vision>2 or Sight.visible(m,t + late / 1000)) then\n                        local base = Marks.place(m,t)\n                        local x, y, deep = Marks.project(camera, base, aspect)\n"
+      ],
+      [
+        1850,
+        1851,
+        "                            table.insert(marks, { slot = m.thermalSlot, x = x, y = y, size = Hud.size(if m.person then 2.4 else 4.5, deep, camera.fov), mask = if m.person and vision <= 2 then Sight.mask(m,t+late/1000) else 4, pose = if m.person and vision <= 2 then Heat.project(m,t,base,camera,aspect,Marks.project,lens) else nil, person = m.person })\n"
+      ],
+      [
+        1867,
+        1868,
+        "            local vehicleInfo=\"\"\n            Hud.draw(vise.ui, v, marks, tracers, w, h, function(white)\n                if camera and vision<=2 then\n                    vehicleInfo=VehicleHeat.draw(f.track,vise.ui,camera,t,aspect,Marks.project,w,h,white)\n                end\n            end)\n            if vision<=2 and boxes_on then\n                -- Shader probe. Rounded ends with a narrower right tip indicate the in-process thermal path.\n                vise.ui.draw_line(w*0.25-49,h*0.035,w*0.25-14,h*0.035,0.91,0.91002,0.91008,0.96,16)\n                vise.ui.draw_text_px(w*0.25,h*0.028,Sight.report(t+late/1000) .. \"  SYNC \" .. tostring(late) .. \"ms\" .. vehicleInfo,math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
+      ]
+    ]
+  },
+  "lib/ac130_sight.luau": {
+    "sha256": "c2a95fa8005b95af5d5f5ec9406e0abbcce6d5fa9586109e20582c56821cea17"
+  },
+  "lib/ac130_cabin.luau": {
+    "sha256": "92452dfcda2a90d3e6abd3914fec7abc16b8976a8c27144cfbf3db19ffbdd92d"
+  },
+  "lib/ac130_heat.luau": {
+    "sha256": "f37924318a8ba87e2094dcec638c272ff69a0e377cfe4d7c46b1765cb05c9f1e"
+  },
+  "lib/ac130_vehicle.luau": {
+    "sha256": "878a1641b4d9d2b5674efd4f10eebf70d2e133ab6673195036d4d0ab9824e46e"
+  },
+  "lib/ac130_vision.luau": {
+    "sha256": "6dab527d225e76215584c81a38fb2cd984c4a339cd082d815f72d467e91aa1e0",
+    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
+    "edits": [
+      [
+        9,
+        11,
+        "    { id = \"white\", name = \"THERMAL WHT\", grey = true, negative = false, tint = { 0.34, 0.60 } },\n    -- Keep the TV luminance detail under a light pedestal. Only the heat\n    -- layer changes polarity, avoiding clipped streets in the negative curve.\n    { id = \"black\", name = \"THERMAL BLK\", grey = true, negative = false, tint = { 0.90, 0.50 } },\n"
+      ],
+      [
+        41,
+        41,
+        "        -- Expand differences near the bright end of the inverted curve.\n        -- Preserve endpoints and leave non-normalized profiles alone.\n        local normalized = #y >= 3\n        for _,point in y do\n            if point<0 or point>1 then normalized=false break end\n        end\n"
+      ],
+      [
+        44,
+        45,
+        "            local level=y[i]\n            if normalized then level=level*(0.25+0.75*level) end\n            v[string.format(\"postfx_tonemap_curve_cp%d_y\", i - 1)] = level\n"
+      ]
+    ]
+  },
   "lib/ac130_hud.luau": {
     "sha256": "ca5657230664bb4cb0cee398b83ea1fc0fa78510a6e521b5b0cc95ae4b83a13d",
     "base": "07ca30225a8d401eff15eae12eeabb43f3810d741cf27cd603a8921947462b14",
@@ -47,155 +231,6 @@
         149,
         151,
         "        ui.draw_line(x1 + 1, y1 + 1, x2 + 1, y2 + 1, 0, 0, 0, 0.5, 3)\n        ui.draw_line(x1, y1, x2, y2, 0.96, 0.98, 0.96, 0.85, 2.3)\n"
-      ]
-    ]
-  },
-  "lib/ac130_vision.luau": {
-    "sha256": "6dab527d225e76215584c81a38fb2cd984c4a339cd082d815f72d467e91aa1e0",
-    "base": "b89afab74f5299a7fe31f6a278b7c431515e55f9587587ddce388de10c57268e",
-    "edits": [
-      [
-        9,
-        11,
-        "    { id = \"white\", name = \"THERMAL WHT\", grey = true, negative = false, tint = { 0.34, 0.60 } },\n    -- Keep the TV luminance detail under a light pedestal. Only the heat\n    -- layer changes polarity, avoiding clipped streets in the negative curve.\n    { id = \"black\", name = \"THERMAL BLK\", grey = true, negative = false, tint = { 0.90, 0.50 } },\n"
-      ],
-      [
-        41,
-        41,
-        "        -- Expand differences near the bright end of the inverted curve.\n        -- Preserve endpoints and leave non-normalized profiles alone.\n        local normalized = #y >= 3\n        for _,point in y do\n            if point<0 or point>1 then normalized=false break end\n        end\n"
-      ],
-      [
-        44,
-        45,
-        "            local level=y[i]\n            if normalized then level=level*(0.25+0.75*level) end\n            v[string.format(\"postfx_tonemap_curve_cp%d_y\", i - 1)] = level\n"
-      ]
-    ]
-  },
-  "lib/ac130_vehicle.luau": {
-    "sha256": "878a1641b4d9d2b5674efd4f10eebf70d2e133ab6673195036d4d0ab9824e46e"
-  },
-  "lib/ac130_sight.luau": {
-    "sha256": "9dcdc2254c26b08a1fcb0f6680a627188c1e8b9d6d4a7132e429880da5dfa144"
-  },
-  "lib/ac130_heat.luau": {
-    "sha256": "f37924318a8ba87e2094dcec638c272ff69a0e377cfe4d7c46b1765cb05c9f1e"
-  },
-  "lib/ac130_cabin.luau": {
-    "sha256": "92452dfcda2a90d3e6abd3914fec7abc16b8976a8c27144cfbf3db19ffbdd92d"
-  },
-  "ac130_gunship.luau": {
-    "sha256": "abd2af7b65cd8e2d66e148aba7166d6b6ee65c8742a75f18f07845c3de05a749",
-    "base": "8d1d555b7c1a61e808700f0af352e5de1525c2aba0b76fcfa9d61a72f766cebe",
-    "edits": [
-      [
-        8,
-        8,
-        "local Cabin = require(\"ac130_cabin\")\nlocal Sight = require(\"ac130_sight\")\nlocal VehicleHeat = require(\"ac130_vehicle\")\nlocal Heat = require(\"ac130_heat\")\n"
-      ],
-      [
-        104,
-        105,
-        "-- Preserve custom calibration and leave the previous build's setting intact.\nlocal priorDelay = saved(\"late\", 80)\nlocal late: number = math.clamp(saved(\"overlay_ms_46\", if priorDelay==80 then 30 else priorDelay), -40, 200) -- ms: how much older the picture on the screen is than the newest camera\n"
-      ],
-      [
-        210,
-        212,
-        "        hold(\"grain\", \"postfx_noise\", GRAIN * LEVELS[grain].k * (if vision<=2 then 0.8 else 1))\n        hold(\"grain\", \"postfx_noise_size\", if vision<=2 then 0.45 else 0.6)\n"
-      ],
-      [
-        233,
-        233,
-        "        grainy()\n"
-      ],
-      [
-        450,
-        451,
-        "                    table.insert(into, { h = h, person = kind == PED, far = Orbit.distance(at, around), scanPosition = at })\n"
-      ],
-      [
-        531,
-        532,
-        "    elseif is(\"PED::IS_PED_IN_ANY_VEHICLE\", \"h,b,b,b->b\", me, false, false, false) then\n"
-      ],
-      [
-        1035,
-        1036,
-        "        vise.storage.set(\"overlay_ms_46\", late)\n"
-      ],
-      [
-        1285,
-        1286,
-        "    if (not boxes_on and vision>2) or f.scout_t > 0 then\n"
-      ],
-      [
-        1289,
-        1290,
-        "    f.scout = if vision <= 2 or f.scout == PED then VEHICLE else PED\n"
-      ],
-      [
-        1293,
-        1293,
-        "    if vision<=2 then VehicleHeat.scan(f.track,list,vise.time.clock()) end\n    if not boxes_on then return end\n"
-      ],
-      [
-        1303,
-        1303,
-        "    local due = {}\n"
-      ],
-      [
-        1306,
-        1308,
-        "        local slot = if vision <= 2 and m.person then m.thermalSlot or i else i\n        local ours = m.seen < 2 or (slot + f.frames) % 2 == 0\n        local scanned = ours and m.person and vision<=2 and m.scanAt==camera.t and m.scanPosition\n        local at = if scanned then scanned elseif ours and vise.native.handle_valid(m.h) and dead(m.h) == false then at_of(m.h) else nil\n"
-      ],
-      [
-        1310,
-        1310,
-        "            if m.person and vision <= 2 and f.aim.zoom >= 2 and Sight.visible(m,camera.t) then\n                Heat.enqueue(due,m,camera.t)\n            end\n"
-      ],
-      [
-        1335,
-        1335,
-        "    Heat.refresh(due,camera.t,number,vector)\n"
-      ],
-      [
-        1344,
-        1345,
-        "        { \"PGUP PGDN\", \"\", \"OVERLAY SYNC\" }, { KEYS[key], \"LB+DOWN\", \"LEAVE\" }, { \"5\", \"LB+UP\", \"HIDE THIS LIST\" },\n"
-      ],
-      [
-        1440,
-        1440,
-        "    -- Remember the near-limit correction so the next clear frame cannot\n    -- immediately jump the eye forward again during a rooftop pan.\n    if near>0 and not d.lock and not exact and not f.nav.move then\n        f.reach=math.min(f.reach,f.aim.range)\n    end\n"
-      ],
-      [
-        1484,
-        1484,
-        "        Sight.update(f,pose,aspect,Marks.project,find,number,call,vision<=2,put,if f.aim.zoom>=2 then Heat.offset else nil,Cabin.closed)\n"
-      ],
-      [
-        1485,
-        1485,
-        "        if vision<=2 then VehicleHeat.tick(f.track,pose.t,modelOf,at_of,call,number,vector) end\n"
-      ],
-      [
-        1846,
-        1846,
-        "                local lens = Heat.lens(camera,aspect)\n"
-      ],
-      [
-        1847,
-        1849,
-        "                    if m.seen > 0 and (not m.person or vision>2 or Sight.visible(m,t + late / 1000)) then\n                        local base = Marks.place(m,t)\n                        local x, y, deep = Marks.project(camera, base, aspect)\n"
-      ],
-      [
-        1850,
-        1851,
-        "                            table.insert(marks, { slot = m.thermalSlot, x = x, y = y, size = Hud.size(if m.person then 2.4 else 4.5, deep, camera.fov), mask = if m.person and vision <= 2 then Sight.mask(m,t+late/1000) else 4, pose = if m.person and vision <= 2 then Heat.project(m,t,base,camera,aspect,Marks.project,lens) else nil, person = m.person })\n"
-      ],
-      [
-        1867,
-        1868,
-        "            local vehicleInfo=\"\"\n            Hud.draw(vise.ui, v, marks, tracers, w, h, function(white)\n                if camera and vision<=2 then\n                    vehicleInfo=VehicleHeat.draw(f.track,vise.ui,camera,t,aspect,Marks.project,w,h,white)\n                end\n            end)\n            if vision<=2 and boxes_on then\n                -- Shader probe. Rounded ends with a narrower right tip indicate the in-process thermal path.\n                vise.ui.draw_line(w*0.25-49,h*0.035,w*0.25-14,h*0.035,0.91,0.91002,0.91008,0.96,16)\n                vise.ui.draw_text_px(w*0.25,h*0.028,Sight.report(t+late/1000) .. \"  SYNC \" .. tostring(late) .. \"ms\" .. vehicleInfo,math.max(12,h*0.014),1,0.91,0.63,1,1)\n            end\n"
       ]
     ]
   }
