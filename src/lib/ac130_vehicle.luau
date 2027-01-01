@@ -89,9 +89,9 @@ function V.tick(track,t,modelOf,atOf,call,num,vec)
     if dt>8 or r.pipe==nil then
         r.hot=hot*.65 r.tyre=rolling r.pipe=hot*.75
     else
-        r.hot+=(hot-r.hot)*(1-math.exp(-dt/(if hot>r.hot then 3.5 else 10)))
+        r.hot+=(hot-r.hot)*(1-math.exp(-dt/(if hot>r.hot then 3.5 else 18)))
         r.tyre+=(rolling-r.tyre)*(1-math.exp(-dt/(if rolling>r.tyre then 1 else 11)))
-        r.pipe+=(hot-r.pipe)*(1-math.exp(-dt/(if hot>r.pipe then .8 else 3)))
+        r.pipe+=(hot-r.pipe)*(1-math.exp(-dt/(if hot>r.pipe then .8 else 4.5)))
     end
     r.at=at r.v=v r.fx=fx r.fy=fy r.visible=true
     -- One component lookup per tick at most. Freeze verified offsets in car space.
@@ -171,7 +171,7 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes,glow)
                     -- Feather across the projected bay. Keep the smaller, hotter
                     -- region near the block, even on rear-engined cars.
                     local sign=if p[2]>=0 then 1 else -1
-                    local bay=math.min(scale*1.75,girth*scale*2.05)
+                    local bay=math.min(scale*1.75,girth*scale*2.05)*(.97+.12*r.hot)
                     local ox,oy=cx-.12*sign*dx,cy-.12*sign*dy
                     if diffuse(ox,oy,bay,.65,alpha*.29) then
                         for side=-1,1,2 do
@@ -199,13 +199,14 @@ function V.draw(track,ui,cam,t,aspect,project,w,h,white,boxes,glow)
                             local strength=alpha/(1+.055*speed)
                             for n=1,3 do
                                 local k=n/3
-                                diffuse(cx-k*length*dx,cy-k*length*dy,scale*(.29+.43*k),.83-.16*k,strength*(.45-.39*k))
+                                diffuse(cx-k*length*dx,cy-k*length*dy,scale*(.29+.43*k)*(.95+.16*r.pipe)/(1+.006*speed),.83-.16*k,strength*(.45-.39*k))
                             end
                         end
                         continue
                     end
                 end
                 -- Taper away from the outlet. Keep the plume short in moving traffic.
+                if not r.running then continue end
                 local tail=.16+.18*r.pipe/(1+.08*math.sqrt(r.v[1]^2+r.v[2]^2))
                 ui.draw_line(cx+.04*dx,cy+.04*dy,cx-tail*dx,cy-tail*dy,tone,tone+.00002,tone+.00008,alpha*.30,scale*.21)
             else

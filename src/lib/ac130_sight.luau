@@ -1,8 +1,9 @@
--- Beta 7.4. Only the thermal pedestrian overlay uses this state.
+-- Beta 8.6.1. Only the thermal pedestrian overlay uses this state.
 local S={}
 local CAP=150
 local extras=0
 local pauseUntil=0
+local lastTick,previousTick
 local owner, records, pending, tile, scanAt, serial, stats
 local hit,point,normal,entity=buffer.create(16),buffer.create(16),buffer.create(16),buffer.create(16)
 local tiles={{0,0},{-1,1},{1,-1},{1,1},{-1,-1},{0,1},{0,-1},{1,0},{-1,0}}
@@ -19,7 +20,7 @@ end
 function S.mask(m,t)
     local r=records and records[m.h]
     if not r or r.roof or r.m~=m then return 0 end
-    if r.clear and math.abs(t-r.checked)<0.48 then return 4 end
+    if r.clear and (math.abs(t-r.checked)<0.48 or (r.bridge and t<=r.bridge)) then return 4 end
     if r.parts and math.abs(t-r.partTime)<0.24 then return r.parts end
     return 0
 end
@@ -29,19 +30,33 @@ end
 function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
     local t=c.t
     if owner~=f.track then
-        pauseUntil=0 extras=0 owner=f.track records={} pending={} tile=0 scanAt=0 serial=0
+        lastTick=nil previousTick=nil pauseUntil=0 extras=0 owner=f.track records={} pending={} tile=0 scanAt=0 serial=0
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
+    -- A long update gap can age an entire crowd out on the same frame.
+    -- Only bridge a single pause, using previously verified records.
+    if active and lastTick and t-lastTick>=0.14 and t-lastTick<=0.65 then
+        for _,r in records do
+            if r.clear and not r.roof and lastTick-r.checked<0.48 and not r.bridge then
+                r.bridge=t+math.clamp(14*(lastTick-(previousTick or lastTick)),0.25,0.48)
+                r.m.recoveryStart=lastTick
+                r.m.recoveryEnd=r.bridge
+            end
+        end
+    end
+    previousTick=lastTick
+    lastTick=if active then t else nil
     local recheck={}
     local function failed()
         stats.failed+=1
         pauseUntil=t+0.30
     end
-    local function missed(r)
-        failed()
+    local function missed(r, saturated)
+        -- A single invalid result does not mean the entire queue is full.
+        if saturated then failed() else stats.failed+=1 end
         -- An inconclusive probe never extends the original clear deadline.
         -- One expedited retry, then return to the normal rotation.
-        if not r.missed then r.issued-=0.20 end
+        if not r.missed then r.issued=math.min(r.issued,t-0.32) end
         r.missed=true
     end
     for i=#pending,1,-1 do
@@ -64,16 +79,28 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         if records[r.m.h]~=r or (r.left and r.left>=q.t) then continue end
         if valid then
             local wasVisible=S.visible(r.m,t)
-            r.missed=nil
+            r.missed=nil r.bridge=nil
             r.clear=false r.parts=nil r.batch=nil r.retry=nil
-            r.checked=q.t
+            -- Credit up to 100 ms of the completed query's latency.
+            -- Failures never refresh this time. A hit still masks immediately.
+            r.checked=math.min(t,q.t+0.10)
             r.clear=buffer.readi32(hit,0)==0
-            if r.clear then stats.clear+=1 else
+            if r.clear then
+                stats.clear+=1
+            else
+                r.m.recoveryEnd=nil
                 stats.blocked+=1
                 -- Preserve a short opportunity to sample the exposed joints when
                 -- another pedestrian used the last free probe this tick.
-                if wasVisible and offset and active then r.retry=t+0.10 end
+                if wasVisible and offset and active and buffer.readi32(entity,0)==0 then
+                    r.retry=t+0.10
+                    -- Revisit a just-lost torso promptly, within the same budget.
+                    r.issued=math.min(r.issued,t-0.064)
+                end
             end
+        elseif r.bridge and q.t<t-0.35 and r.bridge>=t then
+            -- Results that timed out during a stall should not throttle fresh probes.
+            r.issued=q.t
         else missed(r) end
     end
     if not active then records={} scanAt=0 return end
@@ -150,10 +177,10 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
     for _,m in owner.marks do
         if not m.person or m.seen==0 then continue end
         local r=records[m.h]
-        if not inside(c,m.at,aspect,project) then r.clear=false r.parts=nil r.batch=nil r.retry=nil r.left=t continue end
+        if not inside(c,m.at,aspect,project) then r.clear=false r.parts=nil r.batch=nil r.retry=nil r.left=t m.recoveryEnd=nil continue end
         if r.retry and offset and t<=r.retry and not r.busy then table.insert(recheck,r) end
         inView+=1
-        if not r.busy and t-r.issued>=0.10 then
+        if not r.busy and t-r.issued>=0.050-0.0001 then
             -- Give existing highlights a small lead without starving new arrivals.
             r.priority=r.issued-(if r.clear then 0.035 else 0)
             table.insert(due,r)
@@ -162,9 +189,9 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
     table.sort(due,function(a,b)
         return if a.priority==b.priority then a.m.thermalSlot<b.m.thermalSlot else a.priority<b.priority
     end)
-    -- Keep light scenes at six starts. Target a sweep in roughly ten updates
-    -- and retain the existing fourteen-start ceiling.
-    local budget=math.clamp(math.ceil(inView/10),6,14)
+    -- Keep light scenes at six starts. Target a sweep in roughly six updates
+    -- and limit bursts to 24 starts.
+    local budget=math.clamp(math.ceil(inView/6),6,24)
     -- Allow three batches in flight for slow results. Back off on errors.
     local capacity=budget*(if t<pauseUntil then 2 else 3)
     local reserve=0
@@ -177,24 +204,24 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         if starts>=budget-reserve or #pending>=capacity-reserve or examined>=budget*2 then break end
         examined+=1
         local m=r.m
-        if not vise.native.handle_valid(m.h) then r.clear=false continue end
+        if not vise.native.handle_valid(m.h) then r.clear=false r.parts=nil r.batch=nil r.retry=nil continue end
         r.issued=t
         if cabin and (not r.nextSeat or t>=r.nextSeat) then
             local closed,unknown,rider=cabin(m.h,call)
             -- A failed seat query must not clear a previously confirmed roof.
             if closed~=nil then r.roof=closed r.rider=rider==true end
             r.unknown=unknown
-            r.nextSeat=t+(if unknown then 0.16 else 0.24)+0.012*(m.thermalSlot%7)
+            r.nextSeat=t+(if unknown then 0.05 else 0.10)+0.004*(m.thermalSlot%7)
         end
         if r.roof then
-            r.clear=false r.parts=nil r.batch=nil r.retry=nil r.checked=-10
+            r.clear=false r.parts=nil r.batch=nil r.retry=nil r.checked=-10 m.recoveryEnd=nil
             continue
         end
         local p=m.at
         local a=c.at
-        -- Test a seated rider at the upper torso so the saddle does not mask the body.
+        -- Follow the actual torso when seated or leaning, including riders.
         local x,y,z=p[1],p[2],p[3]+0.26
-        if r.rider and offset then
+        if offset then
             local head,hip=offset(m,t,1),offset(m,t,2)
             if head and hip then
                 x=p[1]+head[1]*.72+hip[1]*.28
@@ -203,12 +230,12 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
             end
         end
         -- Ignore the queried NPC. Only a completed, unobstructed probe authorizes drawing.
-        local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],x,y,z,-1,m.h,7)
+        local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],x,y,z,-1,m.h,0)
         starts+=1
         if id and id~=0 then
             r.busy=true
             table.insert(pending,{r=r,id=id,t=t})
-        else missed(r) break end
+        else missed(r,true) break end
     end
     -- At most one newly obstructed pose per tick. Never carry a full
     -- silhouette over a blocked result. Sample real joints independently.
@@ -225,7 +252,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
             if starts>=budget or #pending>=capacity then break end
             local d=offset(m,t,part)
             if not d then continue end
-            local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],p[1]+d[1],p[2]+d[2],p[3]+d[3],-1,m.h,7)
+            local id=num("SHAPETEST::START_SHAPE_TEST_LOS_PROBE","v3,v3,i32,h,i32->i32",a[1],a[2],a[3],p[1]+d[1],p[2]+d[2],p[3]+d[3],-1,m.h,0)
             starts+=1
             if id and id~=0 then
                 extras+=1
@@ -236,7 +263,7 @@ function S.update(f,c,aspect,project,find,num,call,active,log,offset,cabin)
         break
     end
     if t>=stats.next then
-        log(string.format("Thermal B7.8 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
+        log(string.format("Thermal B8.4 probes clear=%d blocked=%d failed=%d pending=%d",stats.clear,stats.blocked,stats.failed,#pending))
         stats={next=t+5,clear=0,blocked=0,failed=0}
     end
 end
@@ -256,6 +283,6 @@ function S.report(t)
         if mask==4 then clear+=1 elseif mask>0 then partial+=1
         elseif not r.clear and math.abs(t-r.checked)<0.48 then blocked+=1 end
     end
-    return string.format("B7.8  TRACK %d/%d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d EXP %d BIKE %d/%d",found,CAP,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0,stale,shown,riders)
+    return string.format("B8.4  TRACK %d/%d  CLEAR %d  PART %d  BLOCK %d  ROOF %d  FALL %d  UNK %d  ERR %d EXP %d BIKE %d/%d",found,CAP,clear,partial,blocked,roof,fallback,unknown,if stats then stats.failed else 0,stale,shown,riders)
 end
 return S

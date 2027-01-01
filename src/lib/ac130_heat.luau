@@ -7,7 +7,7 @@ function Heat.sample(m,at,t,num,vec)
     local c = cache[m]
     if not c then c={idx={},next=0} cache[m]=c end
     if t<c.next then return end
-    c.next=t+0.046
+    c.next=t+1/60-0.0005
     local p={}
     for i,name in names do
         local idx=c.idx[i]
@@ -29,13 +29,23 @@ function Heat.sample(m,at,t,num,vec)
     if p[1] and p[2] then
         local d=0
         for i=1,3 do d+=(p[1][i]-p[2][i])^2 end
-        if d>0.09 and d<1.6 then c.pose=p c.time=t c.misses=0 return end
+        if d>0.09 and d<1.6 then
+            -- Bridge isolated missing limb reads, never refresh a missing joint's timestamp.
+            c.stamp=c.stamp or {}
+            for j=1,12 do
+                if p[j] then c.stamp[j]=t
+                elseif c.pose and c.stamp[j] and t-c.stamp[j]<0.085 then p[j]=c.pose[j] end
+            end
+            c.pose=p c.time=t c.misses=0 return
+        end
     end
     -- Retry isolated misses before the old pose expires. Never advance c.time
     -- on failure. Back off for models without usable skeletons.
     c.misses=math.min(5,(c.misses or 0)+1)
     if c.misses>=2 or not c.pose then c.idx={} end
-    c.next=t+math.min(0.60,0.032*2^(c.misses-1))
+    -- Give a recently valid skeleton a chance to recover before its pose expires.
+    local recent=c.pose and t-c.time<0.28
+    c.next=t+(if recent then 0.025 else math.min(0.60,0.032*2^(c.misses-1)))
 end
 function Heat.offset(m,t,index)
     local c=cache[m]
@@ -43,13 +53,13 @@ function Heat.offset(m,t,index)
     return nil
 end
 -- Only queue people with a fresh anchor. Oldest deadlines first within
--- each position-update cohort. New poses get the first available slots.
+-- each update. New poses get the first available slots.
 function Heat.enqueue(due,m,t)
     local c=cache[m]
     if not c or t>=c.next then table.insert(due,m) end
 end
 function Heat.refresh(due,t,num,vec)
-    local limit=if #due>18 then math.min(32,18+math.ceil((#due-18)/2)) else 18
+    local limit=if #due>18 then math.min(48,#due) else 18
     if #due>limit then
         table.sort(due,function(a,b)
             local x,y=cache[a],cache[b]
@@ -79,7 +89,11 @@ function Heat.lens(cam,aspect)
 end
 function Heat.project(m,t,base,cam,aspect,project,lens)
     local c=cache[m]
-    if not c or not c.pose or math.abs(t-c.time)>0.28 then return nil end
+    if not c or not c.pose then return nil end
+    if math.abs(t-c.time)>0.28 then
+        -- Use the last relative pose on today's moving anchor only during recovery.
+        if not m.recoveryEnd or t>m.recoveryEnd or math.abs(m.recoveryStart-c.time)>0.28 then return nil end
+    end
     local pts=table.create(13)
     if lens then
         local a,b,d=base[1]-cam.at[1],base[2]-cam.at[2],base[3]-cam.at[3]
