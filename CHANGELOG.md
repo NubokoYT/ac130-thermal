@@ -16,6 +16,10 @@ The [archive](ARCHIVE.md) lists tagged builds.
 | 7.0–7.4 | Added Sensor mode, soft silhouettes, a 150-person limit and retries for missing samples |
 | 7.5–7.7 | Refined thermal shading, restored four zoom levels and removed the extra mouse boost |
 | 7.8 | Allowed three batches of pending checks while retaining the 14-start ceiling per update. Added EXP diagnostics, removed motion echoes and stabilized grain and exposure. |
+| 8.0–8.6.3 | Five zoom levels, controller flight controls, cabin checks, thermal tone tuning and tracer effects. |
+| 8.7 | Adjustable HUD size, brightness, thickness and color. |
+| 8.8 | Mixed-fire tracer handling, revised bumper commands, instrument labels, clean recording and sensor texture preview. |
+| 8.9 | Watercraft passenger visibility, movement-only boxes and saved visual settings enabled by default. |
 
 The 7.8 simulation kept 150 of 150 unobstructed figures visible after warmup with results delayed by three updates at both 30 and 60 updates per second. The prior build dropped to 112 at 30 updates per second. In-game results can vary with scene and load.
 
